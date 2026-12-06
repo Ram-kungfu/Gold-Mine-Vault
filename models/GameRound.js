@@ -1,0 +1,26 @@
+const mongoose = require('mongoose');
+
+const gameRoundSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true
+    },
+    betAmount: { type: Number, required: true },
+    serverSeed: { type: String, required: true },
+    clientSeeds: { type: [String], required: true },
+    hash: { type: String, required: true },
+    bombIndex: { type: Number, required: true },
+    openedBoxes: { type: [Number], default: [] },
+    cashedOut: { type: Boolean, default: false },
+    hitBomb: { type: Boolean, default: false },
+    finalMultiplier: { type: Number, default: 0 },
+    payout: { type: Number, default: 0 },
+    refund: { type: Number, default: 0 }
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('GameRound', gameRoundSchema);
