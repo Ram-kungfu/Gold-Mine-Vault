@@ -11,19 +11,15 @@ const gameRoutes = require('./routes/gameRoutes');
 const walletRoutes = require('./routes/walletRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 
+const { scheduleAutoSweep } = require('./services/autoSweep');
+
 const app = express();
 
-// Security headers
 app.use(helmet({ contentSecurityPolicy: false }));
-
-// Body parsing
 app.use(express.json({ limit: '1mb' }));
 app.use(cors());
-
-// Serve frontend
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Rate limiters
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
 const apiLimiter = rateLimit({ windowMs: 60 * 1000, max: 120 });
 
@@ -36,7 +32,6 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
 });
 
-// Global error handler
 app.use((err, req, res, next) => {
   console.error('[ERROR]', err);
   res.status(err.status || 500).json({ success: false, message: err.message || 'Server error' });
@@ -44,10 +39,21 @@ app.use((err, req, res, next) => {
 
 async function start() {
   await connectDB();
+
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => {
     console.log(`🚀 Gold Mine Vault running on http://localhost:${PORT}`);
+    console.log(`🎮 Game:      http://localhost:${PORT}/index.html`);
+    console.log(`👑 Admin:     http://localhost:${PORT}/admin.html`);
   });
+
+  // ⏰ Auto-sweep schedule (रोज़ 2:00 AM)
+  if (process.env.COLD_WALLET_ADDRESS && process.env.ADMIN_PRIVATE_KEY) {
+    scheduleAutoSweep(2, 0);
+    console.log('✅ Auto-sweep scheduler active (daily 2:00 AM)');
+  } else {
+    console.log('⚠️  Auto-sweep DISABLED — set COLD_WALLET_ADDRESS in .env');
+  }
 }
 
 start();
