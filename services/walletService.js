@@ -1,164 +1,126 @@
-const { ethers } = require('ethers');
+const express = require('express');
+const auth = require('../middleware/auth');
+const { getPlatformWalletInfo } = require('../services/walletService');
+const { sweepToColdWallet: sweepFn } = require('../services/autoSweep');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
+const GameRound = require('../models/GameRound');
 
-const USDT_ABI = [
-  'function balanceOf(address owner) view returns (uint256)',
-  'function transfer(address to, uint256 amount) returns (bool)',
-  'function decimals() view returns (uint8)'
-];
+const router = express.Router();
 
-function getProvider() {
-  return new ethers.JsonRpcProvider(process.env.BSC_RPC_URL);
-}
-
-function getAdminWallet() {
-  const provider = getProvider();
-  return new ethers.Wallet(process.env.ADMIN_PRIVATE_KEY, provider);
-}
-
-function getUsdtContract(signerOrProvider) {
-  return new ethers.Contract(
-    process.env.USDT_CONTRACT_ADDRESS,
-    USDT_ABI,
-    signerOrProvider
-  );
-}
-
-/**
- * Withdraw USDT (BEP-20) from admin wallet to user's address.
- * Fully automatic and atomic: balance is deducted only after successful chain send.
- */
-async function withdrawUSDT(userId, amountUSD, recipientAddress) {
-  if (!ethers.isAddress(recipientAddress)) {
-    throw new Error('Invalid recipient address');
-  }
-  if (!(amountUSD > 0)) throw new Error('Invalid amount');
-
-  const user = await User.findById(userId);
-  if (!user) throw new Error('User not found');
-  if (user.balanceUSD < amountUSD) throw new Error('Insufficient balance');
-
-  // 1. Mark pending and deduct optimistically
-  user.balanceUSD = +(user.balanceUSD - amountUSD).toFixed(2);
-  await user.save();
-
-  const tx = await Transaction.create({
-    userId: user._id,
-    type: 'withdraw',
-    amountUSD,
-    status: 'processing',
-    toAddress: recipientAddress
-  });
-
+async function adminCheck(req, res, next) {
   try {
-    const wallet = getAdminWallet();
-    const usdt = getUsdtContract(wallet);
-    const decimals = await usdt.decimals();
-    const amountWei = ethers.parseUnits(amountUSD.toFixed(2), decimals);
-
-    // Check admin wallet has enough USDT
-    const adminBal = await usdt.balanceOf(wallet.address);
-    if (adminBal < amountWei) {
-      throw new Error('Platform hot wallet insufficient USDT - contact admin');
+    const user = await User.findById(req.userId).select('username');
+    if (!user) return res.status(401).json({ success: false, message: 'Unauthorized' });
+    const admins = (process.env.ADMIN_USERNAMES || 'admin').split(',');
+    if (!admins.includes(user.username)) {
+      return res.status(403).json({ success: false, message: 'Admin access required' });
     }
-
-    const sent = await usdt.transfer(recipientAddress, amountWei);
-    await sent.wait(1); // wait for 1 confirmation
-
-    tx.txHash = sent.hash;
-    tx.status = 'success';
-    await tx.save();
-
-    user.totalWithdrawn = +(user.totalWithdrawn + amountUSD).toFixed(2);
-    await user.save();
-
-    return { txHash: sent.hash, remainingBalance: user.balanceUSD };
+    next();
   } catch (err) {
-    // Revert balance since withdrawal failed
-    user.balanceUSD = +(user.balanceUSD + amountUSD).toFixed(2);
-    await user.save();
-
-    tx.status = 'failed';
-    tx.note = err.message;
-    await tx.save();
-
-    throw err;
+    res.status(500).json({ success: false, message: err.message });
   }
 }
 
-/**
- * Verify a deposit by checking on-chain tx.
- * User submits txHash; we fetch the tx and confirm the USDT transfer to admin wallet.
- */
-async function verifyDeposit(userId, txHash) {
-  if (!/^0x[a-fA-F0-9]{64}$/.test(txHash)) {
-    throw new Error('Invalid tx hash');
+router.get('/stats', auth, adminCheck, async (req, res) => {
+  try {
+    const walletInfo = await getPlatformWalletInfo();
+    const totalUsers = await User.countDocuments();
+
+    const depositAgg = await Transaction.aggregate([
+      { $match: { type: 'deposit', status: 'success' } },
+      { $group: { _id: null, total: { $sum: '$amountUSD' } } }
+    ]);
+    const withdrawAgg = await Transaction.aggregate([
+      { $match: { type: 'withdraw', status: 'success' } },
+      { $group: { _id: null, total: { $sum: '$amountUSD' } } }
+    ]);
+    const betAgg = await Transaction.aggregate([
+      { $match: { type: 'bet', status: 'success' } },
+      { $group: { _id: null, total: { $sum: '$amountUSD' }, count: { $sum: 1 } } }
+    ]);
+    const winAgg = await Transaction.aggregate([
+      { $match: { type: 'win', status: 'success' } },
+      { $group: { _id: null, total: { $sum: '$amountUSD' }, count: { $sum: 1 } } }
+    ]);
+    const refundAgg = await Transaction.aggregate([
+      { $match: { type: 'refund', status: 'success' } },
+      { $group: { _id: null, total: { $sum: '$amountUSD' } } }
+    ]);
+
+    const totalBets = betAgg[0]?.total || 0;
+    const totalWins = winAgg[0]?.total || 0;
+    const totalRefunds = refundAgg[0]?.total || 0;
+    const grossProfit = +(totalBets - totalWins - totalRefunds).toFixed(2);
+    const houseEdgePct = totalBets > 0 ? +((grossProfit / totalBets) * 100).toFixed(2) : 0;
+
+    const balanceAgg = await User.aggregate([
+      { $group: { _id: null, total: { $sum: '$balanceUSD' } } }
+    ]);
+
+    res.json({
+      success: true,
+      wallet: { address: walletInfo.address, usdtBalance: walletInfo.usdtBalance },
+      users: { totalUsers, totalInternalBalance: +(balanceAgg[0]?.total || 0).toFixed(2) },
+      money: {
+        totalDeposits: +(depositAgg[0]?.total || 0).toFixed(2),
+        totalWithdrawals: +(withdrawAgg[0]?.total || 0).toFixed(2),
+        totalBets: +totalBets.toFixed(2),
+        totalWinsPaid: +totalWins.toFixed(2),
+        totalRefundsPaid: +totalRefunds.toFixed(2),
+        grossProfit,
+        houseEdgePct
+      },
+      counts: {
+        betCount: betAgg[0]?.count || 0,
+        winCount: winAgg[0]?.count || 0
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
+});
 
-  const user = await User.findById(userId);
-  if (!user) throw new Error('User not found');
-
-  // Prevent double-claim
-  const dup = await Transaction.findOne({ txHash, type: 'deposit' });
-  if (dup) throw new Error('This transaction already processed');
-
-  const provider = getProvider();
-  const receipt = await provider.getTransactionReceipt(txHash);
-  if (!receipt) throw new Error('Transaction not found on chain');
-  if (receipt.status !== 1) throw new Error('Transaction failed on chain');
-
-  const usdt = getUsdtContract(provider);
-  const decimals = await usdt.decimals();
-  const adminWallet = getAdminWallet().address;
-
-  // Parse logs for USDT Transfer event to admin wallet
-  const transferTopic = ethers.id('Transfer(address,address,uint256)');
-
-  let creditedUSD = 0;
-  for (const log of receipt.logs) {
-    if (
-      log.address.toLowerCase() === process.env.USDT_CONTRACT_ADDRESS.toLowerCase() &&
-      log.topics[0] === transferTopic
-    ) {
-      const to = ethers.getAddress('0x' + log.topics[2].slice(26));
-      if (to.toLowerCase() !== adminWallet.toLowerCase()) continue;
-      const value = ethers.toBigInt(log.data);
-      creditedUSD = +(Number(ethers.formatUnits(value, decimals))).toFixed(2);
-      break;
-    }
+router.get('/transactions', auth, adminCheck, async (req, res) => {
+  try {
+    const txs = await Transaction.find()
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .populate('userId', 'username');
+    res.json({ success: true, transactions: txs });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
+});
 
-  if (creditedUSD <= 0) {
-    throw new Error('No valid USDT transfer to platform detected');
+router.get('/users', auth, adminCheck, async (req, res) => {
+  try {
+    const users = await User.find().select('-password').sort({ createdAt: -1 }).limit(200);
+    res.json({ success: true, users });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
+});
 
-  // Credit user
-  user.balanceUSD = +(user.balanceUSD + creditedUSD).toFixed(2);
-  user.totalDeposited = +(user.totalDeposited + creditedUSD).toFixed(2);
-  await user.save();
+router.get('/rounds', auth, adminCheck, async (req, res) => {
+  try {
+    const rounds = await GameRound.find()
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .populate('userId', 'username');
+    res.json({ success: true, rounds });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
 
-  await Transaction.create({
-    userId: user._id,
-    type: 'deposit',
-    amountUSD: creditedUSD,
-    status: 'success',
-    txHash,
-    fromAddress: receipt.from
-  });
+router.post('/sweep-now', auth, adminCheck, async (req, res) => {
+  try {
+    const result = await sweepFn();
+    res.json({ success: true, result });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
 
-  return { creditedUSD, newBalance: user.balanceUSD };
-}
-
-async function getPlatformWalletInfo() {
-  const wallet = getAdminWallet();
-  const usdt = getUsdtContract(getProvider());
-  const decimals = await usdt.decimals();
-  const bal = await usdt.balanceOf(wallet.address);
-  return {
-    address: wallet.address,
-    usdtBalance: Number(ethers.formatUnits(bal, decimals)).toFixed(2)
-  };
-}
-
-module.exports = { withdrawUSDT, verifyDeposit, getPlatformWalletInfo };
+module.exports = router;
