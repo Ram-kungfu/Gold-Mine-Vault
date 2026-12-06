@@ -9,10 +9,10 @@ const GameRound = require('../models/GameRound');
 //   20% loss × 0.30 refund = 0.06
 //   Expected payout = 0.98 → House Edge = 2%
 // (बाकी steps पर और ज़्यादा margin — औसत 3-5% गारंटीड)
-const STEP_MULTIPLIERS = [1.15, 1.40, 1.75, 2.20];
+const STEP_MULTIPLIERS = [1.10, 1.28, 1.50, 1.80];
 
 // हारने पर सिर्फ 30% refund (बाकी 70% = House Profit)
-const HOUSE_REFUND_PCT = 0.30;
+const HOUSE_REFUND_PCT = 0.50;
 
 // Max 4 steps (5 boxes, 1 bomb = max 4 safe opens)
 const MAX_STEPS = 4;
