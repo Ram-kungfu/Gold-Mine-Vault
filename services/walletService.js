@@ -124,3 +124,8 @@ router.post('/sweep-now', auth, adminCheck, async (req, res) => {
 });
 
 module.exports = router;
+module.exports = { 
+    withdrawUSDT, 
+    verifyDeposit, 
+    getPlatformWalletInfo 
+};
