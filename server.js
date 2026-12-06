@@ -18,6 +18,7 @@ const app = express();
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cors());
+app.use(express.static(__dirname));
 app.use(express.static(path.join(__dirname, 'public'))); 
 
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
