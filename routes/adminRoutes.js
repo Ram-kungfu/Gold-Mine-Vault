@@ -1,6 +1,6 @@
 const express = require('express');
 const auth = require('../middleware/auth');
-const { getPlatformWalletInfo, sweepToColdWallet } = require('../services/walletService');
+const { getPlatformWalletInfo } = require('../services/walletService');
 const { sweepToColdWallet: sweepFn } = require('../services/autoSweep');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
