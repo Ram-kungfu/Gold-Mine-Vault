@@ -21,12 +21,12 @@ router.post('/start', auth, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Insufficient balance' });
     }
 
-    // Check for an active un-cashed round
+    // ✅ 5 मिनट से पुराना राउंड अपने आप खत्म माना जाएगा
     const activeRound = await GameRound.findOne({
       userId: user._id,
       cashedOut: false,
       hitBomb: false,
-      createdAt: { $gte: new Date(Date.now() - 30 * 60 * 1000) } // last 30 min
+      createdAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) } // last 5 min
     });
     if (activeRound) {
       return res.status(400).json({
@@ -206,7 +206,7 @@ router.post('/cashout', auth, async (req, res) => {
   }
 });
 
-// History
+// ✅ History (Game + Wallet)
 router.get('/history', auth, async (req, res) => {
   try {
     const rounds = await GameRound.find({ userId: req.userId })
