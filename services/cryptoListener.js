@@ -15,11 +15,11 @@ async function checkDeposits() {
     const adminAddress = new ethers.Wallet(process.env.ADMIN_PRIVATE_KEY).address;
     const decimals = await usdt.decimals();
 
-    // पिछले 5 मिनट के ब्लॉक्स चेक करें
+    // पिछले 10 ब्लॉक्स चेक करें (लगभग 30 सेकंड)
     const currentBlock = await provider.getBlockNumber();
-    const fromBlock = currentBlock - 20; // लगभग 1 मिनट के ब्लॉक्स
+    const fromBlock = currentBlock - 10; 
 
-    // सभी Transfer इवेंट्स को ढूंढें जो एडमिन एड्रेस पर आए हैं
+    // सभी Transfer इवेंट्स जो एडमिन एड्रेस पर आए हैं
     const filter = usdt.filters.Transfer(null, adminAddress);
     const events = await usdt.queryFilter(filter, fromBlock, currentBlock);
 
@@ -28,18 +28,25 @@ async function checkDeposits() {
       const fromAddress = event.args.from;
       const txHash = event.transactionHash;
 
-      // चेक करें कि क्या यह ट्रांजैक्शन पहले से प्रोसेस हो चुका है
+      // 1. चेक करें कि क्या यह ट्रांजैक्शन पहले से प्रोसेस हो चुका है
       const alreadyProcessed = await Transaction.findOne({ txHash, type: 'deposit' });
       if (alreadyProcessed) continue;
 
-      // यूनिक अमाउंट के आधार पर यूज़र ढूंढें (हमने डिपॉजिट के समय यह अमाउंट सेव किया था)
-      const user = await User.findOne({
-        'pendingDeposits.amountUSD': amountUSD,
-        'pendingDeposits.status': 'pending'
-      });
+      // 2. ✅ सबसे हालिया (Latest) यूज़र ढूंढें जिसने यह अमाउंट मांगा हो
+      // (ताकि पुराने यूज़र के बजाय नए यूज़र को प्राथमिकता मिले)
+      const users = await User.find({
+        'pendingDeposits': {
+          $elemMatch: {
+            amountUSD: amountUSD,
+            status: 'pending'
+          }
+        }
+      }).sort({ updatedAt: -1 }); // सबसे नया पहले
 
-      if (user) {
+      if (users.length > 0) {
+        const user = users[0]; // सबसे हालिया यूज़र लें
         const deposit = user.pendingDeposits.find(d => d.amountUSD === amountUSD && d.status === 'pending');
+        
         if (deposit) {
           deposit.status = 'confirmed';
           user.balanceUSD = +(user.balanceUSD + amountUSD).toFixed(2);
