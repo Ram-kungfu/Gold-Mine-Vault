@@ -46,6 +46,13 @@
   .game-history-list .item { padding: 8px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
   .game-history-list .item .win { color: #22c55e; font-weight: bold; }
   .game-history-list .item .lose { color: #ef4444; font-weight: bold; }
+
+  /* ✅ लाइव यूज़र्स एनिमेशन (जोड़ा गया) */
+  @keyframes pulse {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(74, 222, 128, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+  }
 </style>
 </head>
 <body>
@@ -77,6 +84,15 @@
 
   <!-- MAIN SCREEN -->
   <div id="mainScreen" class="hidden">
+    
+    <!-- ✅ नया लाइव यूज़र्स बैज (जोड़ा गया) -->
+    <div style="margin-bottom: 15px; display: flex; justify-content: center;">
+      <div style="background: rgba(34, 197, 94, 0.2); color: #4ade80; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 8px; border: 1px solid #22c55e;">
+        <span style="width: 8px; height: 8px; background: #4ade80; border-radius: 50%; animation: pulse 1.5s infinite;"></span>
+        <span><span id="onlineUsersCount">0</span> लोग अभी खेल रहे हैं</span>
+      </div>
+    </div>
+
     <div class="wallet-bar">
       <span>बैलेंस: <span class="balance">$<span id="balance">0.00</span></span></span>
       <span class="shield-badge">🛡️ 50% रिफंड</span>
@@ -201,6 +217,7 @@ async function enterMain(user){
   if (user) { $('balance').innerText = (user.balanceUSD||0).toFixed(2); if(user.usdtAddress) $('usdtAddressInput').value = user.usdtAddress; }
   await refreshWallet();
   await loadGameHistory();
+  await updateOnlineCount(); // ✅ लॉगिन होते ही काउंट लोड करें
 }
 
 async function refreshWallet(){
@@ -211,6 +228,21 @@ async function refreshWallet(){
     renderTx(r.transactions); 
   }
 }
+
+// ✅ लाइव यूज़र्स काउंट अपडेट करने का फंक्शन (जोड़ा गया)
+async function updateOnlineCount() {
+  try {
+    const r = await api('/api/game/online');
+    if (r.success) {
+      $('onlineUsersCount').innerText = r.onlineUsers;
+    }
+  } catch (e) {
+    console.log("Online count error");
+  }
+}
+
+// हर 30 सेकंड में इसे अपडेट करें
+setInterval(updateOnlineCount, 30000);
 
 async function loadGameHistory(){
   const r = await api('/api/game/history');
@@ -270,7 +302,7 @@ function resetVaults(){
 
 async function startGame(){
   const bet = Number($('betInput').value);
-  if (!bet || bet < 1) return alert('कृपया $1 या अधिक सही राशि डालें!');
+  if (!bet || bet < 0.10) return alert('कृपया $0.10 या अधिक सही राशि डालें!');
   const r = await api('/api/game/start','POST',{ betAmount: bet });
   if (!r.success){ alert(r.message); return; }
   currentRoundId = r.round.roundId;
@@ -418,4 +450,4 @@ async function doWithdraw(){
 })();
 </script>
 </body>
- </html>
+</html>
