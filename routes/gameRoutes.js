@@ -7,12 +7,21 @@ const { createRound, resolveOpen, resolveCashout } = require('../services/gameEn
 
 const router = express.Router();
 
-// Start a new game round
+// ==========================================
+// 1. Start a new game round (Normal/VIP)
+// ==========================================
 router.post('/start', auth, async (req, res) => {
   try {
     const betAmount = Number(req.body.betAmount);
-    if (!betAmount || betAmount < 0.10) { // अब सिर्फ $0.10 की लिमिट है
-        return res.status(400).json({ success: false, message: 'Minimum bet is $0.10' });
+    const mode = req.body.mode || 'normal'; // ✅ Normal या VIP
+
+    if (!betAmount || betAmount < 0.10) {
+      return res.status(400).json({ success: false, message: 'Minimum bet is $0.10' });
+    }
+    
+    // VIP मोड में कम से कम $1 का बेट ज़रूरी है
+    if (mode === 'vip' && betAmount < 1) {
+      return res.status(400).json({ success: false, message: 'VIP mode requires minimum $1 bet' });
     }
 
     const user = await User.findById(req.userId);
@@ -21,12 +30,12 @@ router.post('/start', auth, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Insufficient balance' });
     }
 
-    // ✅ 5 मिनट से पुराना राउंड अपने आप खत्म माना जाएगा
+    // 5 मिनट से पुराना राउंड अपने आप खत्म माना जाएगा
     const activeRound = await GameRound.findOne({
       userId: user._id,
       cashedOut: false,
       hitBomb: false,
-      createdAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) } // last 5 min
+      createdAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) }
     });
     if (activeRound) {
       return res.status(400).json({
@@ -36,7 +45,7 @@ router.post('/start', auth, async (req, res) => {
       });
     }
 
-    // Deduct bet
+    // बेट काटें
     user.balanceUSD = +(user.balanceUSD - betAmount).toFixed(2);
     user.totalBets += 1;
     await user.save();
@@ -48,13 +57,15 @@ router.post('/start', auth, async (req, res) => {
       status: 'success'
     });
 
-    const roundInfo = await createRound(user._id, betAmount);
+    // राउंड बनाएं (mode पास करें)
+    const roundInfo = await createRound(user._id, betAmount, mode);
 
     res.json({
       success: true,
       round: {
         roundId: roundInfo.roundId,
         hash: roundInfo.hash,
+        mode: roundInfo.mode,
         multiplierTable: roundInfo.multiplierTable
       },
       balance: user.balanceUSD
@@ -64,7 +75,9 @@ router.post('/start', auth, async (req, res) => {
   }
 });
 
-// Open a vault box
+// ==========================================
+// 2. Open a vault box
+// ==========================================
 router.post('/open', auth, async (req, res) => {
   try {
     const { roundId, boxIndex } = req.body;
@@ -96,7 +109,7 @@ router.post('/open', auth, async (req, res) => {
         type: 'refund',
         amountUSD: result.refund,
         status: 'success',
-        note: 'Shield refund 50%'
+        note: 'Shield refund'
       });
 
       return res.json({
@@ -157,7 +170,9 @@ router.post('/open', auth, async (req, res) => {
   }
 });
 
-// Cash out
+// ==========================================
+// 3. Cash out
+// ==========================================
 router.post('/cashout', auth, async (req, res) => {
   try {
     const { roundId } = req.body;
@@ -206,7 +221,9 @@ router.post('/cashout', auth, async (req, res) => {
   }
 });
 
-// ✅ History (Game + Wallet)
+// ==========================================
+// 4. History (Game + Wallet)
+// ==========================================
 router.get('/history', auth, async (req, res) => {
   try {
     const rounds = await GameRound.find({ userId: req.userId })
@@ -219,21 +236,18 @@ router.get('/history', auth, async (req, res) => {
   }
 });
 
-// ✅ नया रास्ता: कितने लोग ऑनलाइन हैं
+// ==========================================
+// 5. Online Users Count
+// ==========================================
 router.get('/online', async (req, res) => {
   try {
-    // पिछले 15 मिनट में कितने यूनिक यूज़र्स ने गेम खेला है
     const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
     const activeUsers = await GameRound.distinct('userId', {
       createdAt: { $gte: fifteenMinsAgo }
     });
 
-    // अगर अभी कोई नहीं खेल रहा, तो कम से कम 1 दिखाएं (ताकि 0 न दिखे)
     let count = activeUsers.length;
-    
-    // (Optional) चूँकि अभी आपका गेम नया है, तो अच्छा दिखने के लिए हम इसमें थोड़ा बढ़ा हुआ नंबर दिखा सकते हैं
-    // असली ऑनलाइन यूज़र्स + 45 (फेक बेस) ताकि गेम भरा-भरा लगे
-    count = count + 45; 
+    count = count + 45; // थोड़ा बढ़ा हुआ नंबर ताकि गेम भरा-भरा लगे
 
     res.json({ success: true, onlineUsers: count });
   } catch (err) {
