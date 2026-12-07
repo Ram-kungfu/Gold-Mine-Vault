@@ -74,6 +74,11 @@
       <label>USDT (BEP-20) Address (ज़रूरी है)</label>
       <input id="regUsdtAddress" type="text" placeholder="0x..." />
     </div>
+    <!-- ✅ रेफरल कोड डालने का बॉक्स -->
+    <div class="form-row">
+      <label>Referral Code (अगर किसी ने भेजा है)</label>
+      <input id="regReferralCode" type="text" placeholder="जैसे: RAMBHAI1234" />
+    </div>
     <div class="controls">
       <button class="btn-start" onclick="doLogin()">Login</button>
       <button class="btn-gray" onclick="doRegister()">Register</button>
@@ -93,8 +98,9 @@
     </div>
 
     <div class="wallet-bar">
-      <span>बैलेंस: <span class="balance">$<span id="balance">0.00</span></span></span>
-      <span class="shield-badge">🛡️ 50% रिफंड</span>
+  <span>बैलेंस: <span class="balance">$<span id="balance">0.00</span></span></span>
+  <span class="shield-badge">🛡️ 50% रिफंड</span>
+  <button onclick="doLogout()" style="background:#ef4444; color:#fff; border:none; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; flex:0 0 auto;">Logout</button>
     </div>
 
     <div class="tabs">
@@ -169,9 +175,15 @@
         <button class="btn-gray" onclick="saveUsdtAddress()">Save Address</button>
       </div>
 
-      <!-- ✅ ऑटोमैटिक USDT डिपॉजिट -->
+      <!-- ✅ ऑटोमैटिक USDT डिपॉजिट (नया इनपुट बॉक्स जोड़ा गया) -->
       <div class="fair-panel" style="border-color:#38bdf8;">
         <strong>💵 ऑटोमैटिक USDT डिपॉजिट:</strong><br />
+        
+        <div class="form-row" style="margin-top:10px;">
+          <label>कितने डॉलर जमा करने हैं? (जैसे: 10, 20, 100)</label>
+          <input type="number" id="depositBaseAmount" value="10" min="1" style="width:100%; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold;" />
+        </div>
+
         <button class="btn-start" style="margin-top:10px; font-size:13px; width:100%;" onclick="getUniqueDepositAmount()">पैसे जमा करने के लिए क्लिक करें</button>
         
         <div id="depositDetails" style="display:none; margin-top:15px; background:#0b1120; padding:10px; border-radius:8px;">
@@ -189,6 +201,19 @@
         <label>Withdraw Amount (USD)</label>
         <input id="withdrawAmount" type="number" min="1" step="0.5" placeholder="2" style="width:100%; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold; margin-bottom:10px;" />
         <button class="btn-collect" style="display:block; width:100%; padding:12px; border:none; border-radius:8px; background:#22c55e; color:#0f172a; font-size:15px; font-weight:bold; cursor:pointer;" onclick="doWithdraw()">⚡ Auto Withdraw USDT</button>
+      </div>
+
+      <!-- ✅ रेफरल सेक्शन -->
+      <div class="fair-panel" style="border-color:#fbbf24; margin-top:15px;">
+        <strong>🤝 रेफरल प्रोग्राम:</strong><br />
+        <p style="font-size:11px; margin:5px 0;">अपने दोस्तों को बुलाएं और कमाएं!</p>
+        
+        <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:8px; border-radius:6px; margin-bottom:10px;">
+          <b id="myReferralCode" style="font-size:16px; color:#fbbf24;">LOADING...</b>
+          <button onclick="copyReferralCode()" style="background:#38bdf8; color:#0f172a; border:none; padding:6px 10px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">📋 कॉपी</button>
+        </div>
+        
+        <p style="font-size:11px; color:#4ade80;">💰 आपको $0.30 बोनस मिलेगा (हर रेफरल पर) + 5% लाइफटाइम कमीशन!</p>
       </div>
 
       <div id="walletMsg" class="msg"></div>
@@ -210,7 +235,7 @@ let currentRoundId = null;
 let gameActive = false;
 let openedCount = 0;
 let currentMultiplier = 1.0;
-let gameMode = 'normal'; // ✅ मोड वेरिएबल
+let gameMode = 'normal';
 
 function $(id){ return document.getElementById(id); }
 function showMsg(id, text, ok){
@@ -225,7 +250,6 @@ async function api(path, method='GET', body){
   return res.json();
 }
 
-// ✅ मोड सेट करने का फंक्शन
 function setMode(mode) {
   gameMode = mode;
   const btnNormal = document.getElementById('modeNormal');
@@ -243,7 +267,6 @@ function setMode(mode) {
   }
 }
 
-// ✅ + और - बटन के लिए फंक्शन
 function changeBet(amount) {
   let current = parseFloat($('betInput').value) || 0;
   let newVal = current + amount;
@@ -251,7 +274,6 @@ function changeBet(amount) {
   $('betInput').value = newVal.toFixed(2);
 }
 
-// ✅ जल्दी चुनने वाले बटन के लिए फंक्शन
 function setBet(amount) {
   $('betInput').value = amount.toFixed(2);
 }
@@ -270,7 +292,8 @@ async function doRegister(){
   const r = await api('/api/auth/register','POST',{ 
     username: $('authUser').value.trim(), 
     password: $('authPass').value,
-    usdtAddress: usdtAddr
+    usdtAddress: usdtAddr,
+    referralCode: $('regReferralCode').value.trim()
   });
   if (!r.success) return showMsg('authMsg', r.message, false);
   token = r.token; localStorage.setItem('gmv_token', token);
@@ -280,7 +303,11 @@ async function doRegister(){
 async function enterMain(user){
   $('authScreen').classList.add('hidden');
   $('mainScreen').classList.remove('hidden');
-  if (user) { $('balance').innerText = (user.balanceUSD||0).toFixed(2); if(user.usdtAddress) $('usdtAddressInput').value = user.usdtAddress; }
+  if (user) { 
+    $('balance').innerText = (user.balanceUSD||0).toFixed(2); 
+    if(user.usdtAddress) $('usdtAddressInput').value = user.usdtAddress; 
+    if(user.referralCode) $('myReferralCode').innerText = user.referralCode;
+  }
   await refreshWallet();
   await loadGameHistory();
   await updateOnlineCount();
@@ -368,15 +395,26 @@ async function startGame(){
   if (!bet || bet < 0.10) return alert('कृपया $0.10 या अधिक सही राशि डालें!');
   if (gameMode === 'vip' && bet < 1) return alert('VIP मोड के लिए कम से कम $1 का बेट डालें!');
 
-  // ✅ सर्वर को mode भेजें
   const r = await api('/api/game/start','POST',{ betAmount: bet, mode: gameMode });
-  if (!r.success){ alert(r.message); return; }
   
+  if (!r.success && r.message.includes('unfinished round')) {
+    if (r.roundId) {
+      await api('/api/game/cashout', 'POST', { roundId: r.roundId });
+    }
+    const retry = await api('/api/game/start','POST',{ betAmount: bet, mode: gameMode });
+    if (!retry.success) return alert(retry.message);
+    return processGameStart(retry);
+  }
+
+  if (!r.success){ alert(r.message); return; }
+  processGameStart(r);
+}
+
+function processGameStart(r) {
   currentRoundId = r.round.roundId;
   gameActive = true; openedCount = 0; currentMultiplier = 1.0;
   resetVaults();
   
-  // ✅ खेल शुरू होते ही बेट इनपुट और स्टार्ट बटन छिपा दें
   $('betInput').style.display = 'none';
   $('startBtn').style.display = 'none';
   $('collectBtn').style.display = 'none';
@@ -410,7 +448,7 @@ async function openVault(i){
   if (r.autoCashout){
     gameActive = false;
     vault.classList.add('opened-win');
-    vault.innerHTML = '🪙<span class="vault-label">' + r.multiplier + 'x</span>';
+    vault.innerHTML = '🪙<span class="vault-label">सोना</span>';
     
     $('statusText').innerHTML = '<span style="color:#4ade80;">🎉 सभी सोने की तिजोरियां खोल दीं! $' + r.payout.toFixed(2) + ' जीते!</span>';
     $('winDisplay').style.display = 'block';
@@ -425,10 +463,11 @@ async function openVault(i){
   openedCount = r.openedCount;
   currentMultiplier = r.multiplier;
   vault.classList.add('opened-win');
-  vault.innerHTML = '🪙<span class="vault-label">' + r.multiplier + 'x</span>';
+  vault.innerHTML = '🪙<span class="vault-label">सोना</span>'; 
+  
   $('statusText').innerText = 'शाबाश! ' + openedCount + ' तिजोरी खुल गई। आगे बढ़ें या पैसे निकालें:';
   $('winDisplay').style.display = 'block';
-  $('winDisplay').innerText = '$' + r.currentWin.toFixed(2) + ' (' + r.multiplier + 'x)';
+  $('winDisplay').innerText = '$' + r.currentWin.toFixed(2) + ' (' + r.multiplier + 'x)'; 
   $('collectBtn').style.display = 'inline-block';
   $('collectBtn').innerText = '$' + r.currentWin.toFixed(2) + ' निकालें';
 }
@@ -454,7 +493,6 @@ function revealAll(bombIndex){
 }
 
 function endUI(r){
-  // ✅ राउंड खत्म होने पर बेट इनपुट और स्टार्ट बटन वापस दिखाएं
   $('betInput').style.display = 'inline-block';
   $('startBtn').style.display = 'inline-block';
   $('startBtn').innerText = 'फिर से खेलें';
@@ -479,8 +517,13 @@ async function saveUsdtAddress(){
   else showMsg('walletMsg', r.message, false);
 }
 
+// ✅ अपडेटेड डिपॉजिट फंक्शन (बेस अमाउंट के साथ)
 async function getUniqueDepositAmount() {
-  const r = await api('/api/wallet/generate-deposit', 'POST');
+  const baseAmt = Number($('depositBaseAmount').value);
+  if (!baseAmt || baseAmt < 1) return alert('कृपया कम से कम $1 की राशि डालें!');
+
+  const r = await api('/api/wallet/generate-deposit', 'POST', { baseAmount: baseAmt });
+  
   if (r.success) {
     $('depositDetails').style.display = 'block';
     $('uniqueAmount').innerText = r.amountUSD.toFixed(2);
@@ -531,13 +574,38 @@ function copyDepositAddress() {
   });
 }
 
-// Auto login if token exists
+function copyReferralCode() {
+  const code = document.getElementById('myReferralCode').innerText;
+  const fullLink = window.location.origin + window.location.pathname + "?ref=" + code;
+  
+  navigator.clipboard.writeText(fullLink).then(() => {
+    alert('✅ रेफरल लिंक कॉपी हो गया!\n\n' + fullLink + '\n\nइसे अपने दोस्तों को भेजें।');
+  }).catch(err => {
+    alert('❌ कॉपी नहीं हो पाया, कृपया मैन्युअली कॉपी करें: ' + fullLink);
+  });
+}
+
+(function autoFillReferral() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const refCode = urlParams.get('ref');
+  if (refCode) {
+    const refInput = document.getElementById('regReferralCode');
+    if (refInput) refInput.value = refCode;
+  }
+})();
+
 (async function init(){
   if (!token) return;
   const r = await api('/api/auth/me');
   if (r.success) enterMain(r.user);
   else { localStorage.removeItem('gmv_token'); token=''; }
 })();
+
+function doLogout() {
+  localStorage.removeItem('gmv_token');
+  token = '';
+  location.reload();
+}
 </script>
 </body>
 </html>
