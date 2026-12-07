@@ -455,6 +455,7 @@ async function openVault(i){
   const r = await api('/api/game/open','POST',{ roundId: currentRoundId, boxIndex: i });
   if (!r.success) return alert(r.message);
 
+  // 1. अगर बम फूटा (लॉक)
   if (r.hitBomb){
     gameActive = false;
     vault.classList.add('opened-bomb');
@@ -466,6 +467,35 @@ async function openVault(i){
     endUI(r);
     return;
   }
+
+  // 2. अगर सारे सोने के बॉक्स खुल गए (Auto Cashout)
+  if (r.autoCashout){
+    gameActive = false;
+    vault.classList.add('opened-win');
+    vault.innerHTML = '🪙<span class="vault-label">सोना</span>';
+    
+    $('statusText').innerHTML = '<span style="color:#4ade80;">🎉 सभी सोने की तिजोरियां खोल दीं! $' + r.payout.toFixed(2) + ' जीते!</span>';
+    $('winDisplay').style.display = 'block';
+    $('winDisplay').innerText = '$' + r.payout.toFixed(2) + ' (' + r.multiplier + 'x)';
+    
+    $('balance').innerText = r.balance.toFixed(2);
+    revealAll(r.bombIndex);
+    endUI(r);
+    return;
+  }
+
+  // 3. अगर सुरक्षित सोने का बॉक्स खुला (खेल चालू रहेगा)
+  openedCount = r.openedCount;
+  currentMultiplier = r.multiplier;
+  vault.classList.add('opened-win');
+  vault.innerHTML = '🪙<span class="vault-label">सोना</span>'; // ✅ बॉक्स पर सिर्फ सोना दिखेगा
+  
+  $('statusText').innerText = 'शाबाश! ' + openedCount + ' तिजोरी खुल गई। आगे बढ़ें या पैसे निकालें:';
+  $('winDisplay').style.display = 'block';
+  $('winDisplay').innerText = '$' + r.currentWin.toFixed(2) + ' (' + r.multiplier + 'x)'; // ✅ असली मल्टीप्लायर ऊपर दिखेगा
+  $('collectBtn').style.display = 'inline-block';
+  $('collectBtn').innerText = '$' + r.currentWin.toFixed(2) + ' निकालें';
+}
 
   if (r.autoCashout){
     gameActive = false;
