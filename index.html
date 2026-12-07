@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gold Mine Vault - Provably Fair</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background:#0b1120; color:#f8fafc; text-align:center; padding:15px; margin:0; }
+  .container { max-width: 500px; margin:10px auto; background:#1e293b; padding:20px; border-radius:16px; box-shadow:0 10px 25px rgba(0,0,0,.6); border:1px solid #334155; }
+  h2 { margin:0 0 5px; color:#fbbf24; }
+  .subtitle { font-size:13px; color:#94a3b8; margin-bottom:15px; }
+  .wallet-bar { background:#0f172a; padding:10px; border-radius:10px; display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; font-weight:bold; flex-wrap:wrap; gap:8px;}
+  .balance { color:#38bdf8; font-size:18px; }
+  .shield-badge { background:#065f46; color:#6ee7b7; padding:4px 8px; border-radius:6px; font-size:12px; }
+  .vaults-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:20px 0; }
+  .vault { background:linear-gradient(145deg,#334155,#1e293b); border:2px solid #475569; border-radius:12px; height:75px; display:flex; flex-direction:column; justify-content:center; align-items:center; cursor:pointer; font-size:24px; transition:.2s; user-select:none; }
+  .vault:hover { border-color:#fbbf24; transform:translateY(-2px); }
+  .vault.opened-win { background:#064e3b; border-color:#10b981; cursor:default; transform:none; }
+  .vault.opened-bomb { background:#7f1d1d; border-color:#ef4444; cursor:default; transform:none; }
+  .vault.disabled { cursor:not-allowed; opacity:.8; }
+  .vault-label { font-size:11px; margin-top:4px; color:#cbd5e1; font-weight:bold; }
+  .status-box { background:#0f172a; padding:12px; border-radius:10px; margin-bottom:15px; min-height:45px; display:flex; flex-direction:column; justify-content:center; }
+  .current-win { font-size:20px; font-weight:bold; color:#22c55e; }
+  .controls { display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap; }
+  input { width:110px; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold; }
+  button { padding:12px 20px; border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer; flex:1; }
+  .btn-start { background:#fbbf24; color:#0f172a; }
+  .btn-collect { background:#22c55e; color:#0f172a; display:none; }
+  .btn-gray { background:#475569; color:#fff; }
+  .fair-panel { background:#0f172a; padding:10px; border-radius:8px; font-size:11px; text-align:left; margin-top:15px; color:#94a3b8; word-break:break-all; border:1px dashed #334155; }
+  .tabs { display:flex; gap:6px; margin-bottom:15px; }
+  .tabs button { background:#0f172a; color:#94a3b8; padding:10px; border-radius:8px; font-size:13px; }
+  .tabs button.active { background:#fbbf24; color:#0f172a; }
+  .form-row { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; text-align:left; }
+  .form-row label { font-size:12px; color:#94a3b8; font-weight:bold; }
+  .form-row input { width:100%; text-align:left; }
+  .msg { margin-top:10px; font-size:13px; padding:8px; border-radius:8px; display:none; }
+  .msg.ok { background:#064e3b; color:#6ee7b7; display:block; }
+  .msg.err { background:#7f1d1d; color:#fecaca; display:block; }
+  .history { font-size:11px; text-align:left; color:#94a3b8; max-height:150px; overflow-y:auto; }
+  .hidden { display:none !important; }
+
+  /* ✅ हिस्ट्री के लिए स्टाइल */
+  .game-history-list { text-align: left; font-size: 12px; max-height: 200px; overflow-y: auto; margin-top: 10px; }
+  .game-history-list .item { padding: 8px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+  .game-history-list .item .win { color: #22c55e; font-weight: bold; }
+  .game-history-list .item .lose { color: #ef4444; font-weight: bold; }
+
+  /* ✅ लाइव यूज़र्स एनिमेशन */
+  @keyframes pulse {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(74, 222, 128, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>🪙 Gold Mine Vault</h2>
+  <div class="subtitle">तिजोरी खोलें और USDT जीतें • 50% Shield</div>
+
+  <!-- AUTH SCREEN -->
+  <div id="authScreen">
+    <div class="form-row">
+      <label>Username</label>
+      <input id="authUser" type="text" placeholder="player123" />
+    </div>
+    <div class="form-row">
+      <label>Password</label>
+      <input id="authPass" type="password" placeholder="******" />
+    </div>
+    <div class="form-row">
+      <label>USDT (BEP-20) Address (ज़रूरी है)</label>
+      <input id="regUsdtAddress" type="text" placeholder="0x..." />
+    </div>
+    <!-- ✅ रेफरल कोड डालने का बॉक्स -->
+    <div class="form-row">
+      <label>Referral Code (अगर किसी ने भेजा है)</label>
+      <input id="regReferralCode" type="text" placeholder="जैसे: RAMBHAI1234" />
+    </div>
+    <div class="controls">
+      <button class="btn-start" onclick="doLogin()">Login</button>
+      <button class="btn-gray" onclick="doRegister()">Register</button>
+    </div>
+    <div id="authMsg" class="msg"></div>
+  </div>
+
+  <!-- MAIN SCREEN -->
+  <div id="mainScreen" class="hidden">
+    
+    <!-- ✅ लाइव यूज़र्स बैज -->
+    <div style="margin-bottom: 15px; display: flex; justify-content: center;">
+      <div style="background: rgba(34, 197, 94, 0.2); color: #4ade80; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 8px; border: 1px solid #22c55e;">
+        <span style="width: 8px; height: 8px; background: #4ade80; border-radius: 50%; animation: pulse 1.5s infinite;"></span>
+        <span><span id="onlineUsersCount">0</span> लोग अभी खेल रहे हैं</span>
+      </div>
+    </div>
+
+    <div class="wallet-bar">
+  <span>बैलेंस: <span class="balance">$<span id="balance">0.00</span></span></span>
+  <span class="shield-badge">🛡️ 50% रिफंड</span>
+  <button onclick="doLogout()" style="background:#ef4444; color:#fff; border:none; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; flex:0 0 auto;">Logout</button>
+    </div>
+
+    <div class="tabs">
+      <button id="tabGame" class="active" onclick="switchTab('game')">🎮 खेल</button>
+      <button id="tabWallet" onclick="switchTab('wallet')">💰 वॉलेट</button>
+      <button id="tabHistory" onclick="switchTab('history')">📜 हिस्ट्री</button>
+    </div>
+
+    <!-- GAME TAB -->
+    <div id="gameTab">
+      
+      <!-- ✅ मोड चुनने का स्विच -->
+      <div style="display: flex; gap: 10px; justify-content: center; margin-bottom: 15px;">
+        <button id="modeNormal" onclick="setMode('normal')" style="background:#fbbf24; color:#0f172a; border:none; padding:8px 20px; border-radius:8px; font-weight:bold; cursor:pointer; flex:1;">Normal Mode</button>
+        <button id="modeVip" onclick="setMode('vip')" style="background:#334155; color:#fff; border:none; padding:8px 20px; border-radius:8px; font-weight:bold; cursor:pointer; flex:1;">💎 VIP Mode</button>
+      </div>
+
+      <div class="status-box">
+        <div id="statusText" style="font-size:14px;color:#cbd5e1;">राशि चुनें और 'खेल शुरू करें' दबाएं</div>
+        <!-- ✅ नियम वाली लाइन -->
+        <div style="background: rgba(251, 191, 36, 0.1); border: 1px solid #fbbf24; color: #fde68a; padding: 10px; border-radius: 8px; font-size: 12px; margin-top: 10px; margin-bottom: 10px; line-height: 1.4; text-align: center;">
+          <b>नियम:</b> 10 में से 9 बॉक्स में सोना है और 1 में लॉक। <br> पहले 2 स्टेप में 50% रिफंड, और आगे 30% रिफंड मिलेगा!
+        </div>
+        <div id="winDisplay" class="current-win" style="display:none;">$0.00 (1.00x)</div>
+      </div>
+
+      <!-- ✅ 10 बॉक्स का ग्रिड -->
+      <div class="vaults-grid" id="vaultsGrid">
+        <div class="vault" onclick="openVault(0)">🔒<span class="vault-label">बॉक्स 1</span></div>
+        <div class="vault" onclick="openVault(1)">🔒<span class="vault-label">बॉक्स 2</span></div>
+        <div class="vault" onclick="openVault(2)">🔒<span class="vault-label">बॉक्स 3</span></div>
+        <div class="vault" onclick="openVault(3)">🔒<span class="vault-label">बॉक्स 4</span></div>
+        <div class="vault" onclick="openVault(4)">🔒<span class="vault-label">बॉक्स 5</span></div>
+        <div class="vault" onclick="openVault(5)">🔒<span class="vault-label">बॉक्स 6</span></div>
+        <div class="vault" onclick="openVault(6)">🔒<span class="vault-label">बॉक्स 7</span></div>
+        <div class="vault" onclick="openVault(7)">🔒<span class="vault-label">बॉक्स 8</span></div>
+        <div class="vault" onclick="openVault(8)">🔒<span class="vault-label">बॉक्स 9</span></div>
+        <div class="vault" onclick="openVault(9)">🔒<span class="vault-label">बॉक्स 10</span></div>
+      </div>
+
+      <div class="controls" id="gameControls" style="flex-direction: column; gap: 10px;">
+        <!-- + और - वाले बटन -->
+        <div style="display: flex; gap: 5px; justify-content: center; align-items: center;">
+          <button onclick="changeBet(-0.10)" style="background:#334155; color:white; width:45px; height:45px; font-size:22px; border-radius:8px; border:1px solid #475569; cursor:pointer;">−</button>
+          <input type="number" id="betInput" value="1" min="0.10" step="0.10" style="width:110px; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold;" />
+          <button onclick="changeBet(0.10)" style="background:#334155; color:white; width:45px; height:45px; font-size:22px; border-radius:8px; border:1px solid #475569; cursor:pointer;">+</button>
+        </div>
+
+        <!-- जल्दी चुनने वाले बटन (Quick Select) -->
+        <div style="display: flex; gap: 5px; width: 100%;">
+          <button onclick="setBet(0.10)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$0.10</button>
+          <button onclick="setBet(0.50)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$0.50</button>
+          <button onclick="setBet(1)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$1</button>
+          <button onclick="setBet(5)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$5</button>
+        </div>
+
+        <button id="startBtn" class="btn-start" style="width:100%;" onclick="startGame()">खेल शुरू करें</button>
+        <button id="collectBtn" class="btn-collect" style="width:100%;" onclick="collectMoney()">पैसे निकालें</button>
+      </div>
+
+      <div class="fair-panel" id="fairBox">
+        <strong>🔍 Provably Fair:</strong><br />
+        राउंड शुरू होते ही Server Seed + 3 Client Seeds मिलकर SHA-512 हैश बनाते हैं। खेल खत्म होने पर सबूत दिखेगा।
+      </div>
+    </div>
+
+    <!-- WALLET TAB -->
+    <div id="walletTab" class="hidden">
+      <div class="form-row">
+        <label>आपका USDT (BEP-20) Address</label>
+        <input id="usdtAddressInput" type="text" placeholder="0x..." />
+        <button class="btn-gray" onclick="saveUsdtAddress()">Save Address</button>
+      </div>
+
+      <!-- ✅ ऑटोमैटिक USDT डिपॉजिट (नया इनपुट बॉक्स जोड़ा गया) -->
+      <div class="fair-panel" style="border-color:#38bdf8;">
+        <strong>💵 ऑटोमैटिक USDT डिपॉजिट:</strong><br />
+        
+        <div class="form-row" style="margin-top:10px;">
+          <label>कितने डॉलर जमा करने हैं? (जैसे: 10, 20, 100)</label>
+          <input type="number" id="depositBaseAmount" value="10" min="1" style="width:100%; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold;" />
+        </div>
+
+        <button class="btn-start" style="margin-top:10px; font-size:13px; width:100%;" onclick="getUniqueDepositAmount()">पैसे जमा करने के लिए क्लिक करें</button>
+        
+        <div id="depositDetails" style="display:none; margin-top:15px; background:#0b1120; padding:10px; border-radius:8px;">
+          <p style="color:#fbbf24; font-size:16px; font-weight:bold;">भेजने के लिए अमाउंट: <span id="uniqueAmount"></span> USDT</p>
+          <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:8px; border-radius:6px; margin-bottom:10px;">
+            <b id="depositAddress" style="font-size:12px; word-break:break-all; margin-right:10px;"></b>
+            <button onclick="copyDepositAddress()" style="background:#38bdf8; color:#0f172a; border:none; padding:6px 10px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap;">📋 कॉपी</button>
+          </div>
+          <p style="font-size:11px; color:#4ade80; margin-top:10px;">⚠️ बिल्कुल इतना ही भेजें, वरना पैसे नहीं जुड़ेंगे!</p>
+        </div>
+      </div>
+
+      <!-- ✅ Withdraw Section -->
+      <div class="form-row" style="margin-top:15px; border-top: 1px solid #334155; padding-top: 15px;">
+        <label>Withdraw Amount (USD)</label>
+        <input id="withdrawAmount" type="number" min="1" step="0.5" placeholder="2" style="width:100%; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold; margin-bottom:10px;" />
+        <button class="btn-collect" style="display:block; width:100%; padding:12px; border:none; border-radius:8px; background:#22c55e; color:#0f172a; font-size:15px; font-weight:bold; cursor:pointer;" onclick="doWithdraw()">⚡ Auto Withdraw USDT</button>
+      </div>
+
+      <!-- ✅ रेफरल सेक्शन -->
+      <div class="fair-panel" style="border-color:#fbbf24; margin-top:15px;">
+        <strong>🤝 रेफरल प्रोग्राम:</strong><br />
+        <p style="font-size:11px; margin:5px 0;">अपने दोस्तों को बुलाएं और कमाएं!</p>
+        
+        <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:8px; border-radius:6px; margin-bottom:10px;">
+          <b id="myReferralCode" style="font-size:16px; color:#fbbf24;">LOADING...</b>
+          <button onclick="copyReferralCode()" style="background:#38bdf8; color:#0f172a; border:none; padding:6px 10px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">📋 कॉपी</button>
+        </div>
+        
+        <p style="font-size:11px; color:#4ade80;">💰 आपको $0.30 बोनस मिलेगा (हर रेफरल पर) + 5% लाइफटाइम कमीशन!</p>
+      </div>
+
+      <div id="walletMsg" class="msg"></div>
+      <div class="history" id="txHistory"></div>
+    </div>
+
+    <!-- ✅ HISTORY TAB -->
+    <div id="historyTab" class="hidden">
+      <h3 style="color:#fbbf24; text-align:left; margin-bottom:10px;">📜 आपकी पिछली 30 बेट्स (24 घंटे तक)</h3>
+      <div id="gameHistoryList" class="game-history-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'https://gold-mine-vault.onrender.com'; // ✅ अपना Render लिंक यहाँ डालें
+let token = localStorage.getItem('gmv_token') || '';
+let currentRoundId = null;
+let gameActive = false;
+let openedCount = 0;
+let currentMultiplier = 1.0;
+let gameMode = 'normal';
+
+function $(id){ return document.getElementById(id); }
+function showMsg(id, text, ok){
+  const el = $(id); el.className = 'msg ' + (ok?'ok':'err'); el.innerText = text;
+  clearTimeout(el._t); el._t = setTimeout(()=>{ el.className='msg'; }, 5000);
+}
+async function api(path, method='GET', body){
+  const opts = { method, headers: { 'Content-Type':'application/json' } };
+  if (token) opts.headers.Authorization = 'Bearer ' + token;
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  return res.json();
+}
+
+function setMode(mode) {
+  gameMode = mode;
+  const btnNormal = document.getElementById('modeNormal');
+  const btnVip = document.getElementById('modeVip');
+  
+  if (mode === 'normal') {
+    btnNormal.style.background = '#fbbf24'; btnNormal.style.color = '#0f172a';
+    btnVip.style.background = '#334155'; btnVip.style.color = '#fff';
+    document.getElementById('betInput').min = "0.10";
+  } else {
+    btnNormal.style.background = '#334155'; btnNormal.style.color = '#fff';
+    btnVip.style.background = '#fbbf24'; btnVip.style.color = '#0f172a';
+    document.getElementById('betInput').value = "1";
+    document.getElementById('betInput').min = "1";
+  }
+}
+
+function changeBet(amount) {
+  let current = parseFloat($('betInput').value) || 0;
+  let newVal = current + amount;
+  if (newVal < 0.10) newVal = 0.10;
+  $('betInput').value = newVal.toFixed(2);
+}
+
+function setBet(amount) {
+  $('betInput').value = amount.toFixed(2);
+}
+
+async function doLogin(){
+  const r = await api('/api/auth/login','POST',{ username: $('authUser').value.trim(), password: $('authPass').value });
+  if (!r.success) return showMsg('authMsg', r.message, false);
+  token = r.token; localStorage.setItem('gmv_token', token);
+  enterMain(r.user);
+}
+
+async function doRegister(){
+  const usdtAddr = $('regUsdtAddress').value.trim();
+  if (!usdtAddr) return showMsg('authMsg', 'USDT Address is required to register', false);
+
+  const r = await api('/api/auth/register','POST',{ 
+    username: $('authUser').value.trim(), 
+    password: $('authPass').value,
+    usdtAddress: usdtAddr,
+    referralCode: $('regReferralCode').value.trim()
+  });
+  if (!r.success) return showMsg('authMsg', r.message, false);
+  token = r.token; localStorage.setItem('gmv_token', token);
+  enterMain(r.user);
+}
+
+async function enterMain(user){
+  $('authScreen').classList.add('hidden');
+  $('mainScreen').classList.remove('hidden');
+  if (user) { 
+    $('balance').innerText = (user.balanceUSD||0).toFixed(2); 
+    if(user.usdtAddress) $('usdtAddressInput').value = user.usdtAddress; 
+    if(user.referralCode) $('myReferralCode').innerText = user.referralCode;
+  }
+  await refreshWallet();
+  await loadGameHistory();
+  await updateOnlineCount();
+}
+
+async function refreshWallet(){
+  const r = await api('/api/wallet/balance');
+  if (r.success){ 
+    $('balance').innerText = r.balanceUSD.toFixed(2); 
+    if(r.usdtAddress) $('usdtAddressInput').value = r.usdtAddress; 
+    renderTx(r.transactions); 
+  }
+}
+
+async function updateOnlineCount() {
+  try {
+    const r = await api('/api/game/online');
+    if (r.success) {
+      $('onlineUsersCount').innerText = r.onlineUsers;
+    }
+  } catch (e) {
+    console.log("Online count error");
+  }
+}
+setInterval(updateOnlineCount, 30000);
+
+async function loadGameHistory(){
+  const r = await api('/api/game/history');
+  if (r.success && r.rounds){
+    const el = $('gameHistoryList'); el.innerHTML = '';
+    if(r.rounds.length === 0){ el.innerHTML = '<p style="text-align:center; color:#64748b;">अभी तक कोई गेम नहीं खेला गया।</p>'; return; }
+    
+    r.rounds.forEach(rd => {
+      const div = document.createElement('div');
+      div.className = 'item';
+      const date = new Date(rd.createdAt).toLocaleString();
+      let result = '';
+      if(rd.hitBomb) result = '<span class="lose">💣 बम (-$' + rd.betAmount.toFixed(2) + ')</span>';
+      else if(rd.cashedOut) result = '<span class="win">🪙 ' + rd.finalMultiplier + 'x (+$' + rd.payout.toFixed(2) + ')</span>';
+      else result = '<span>⏳ अधूरा</span>';
+
+      div.innerHTML = `
+        <div>
+          <div style="color:#f8fafc; font-weight:bold; margin-bottom:4px;">बेट: $${rd.betAmount.toFixed(2)}</div>
+          <div style="color:#64748b; font-size:10px;">${date}</div>
+        </div>
+        <div>${result}</div>
+      `;
+      el.appendChild(div);
+    });
+  }
+}
+
+function renderTx(txs){
+  const el = $('txHistory'); el.innerHTML = '';
+  txs.forEach(tx => {
+    const div = document.createElement('div');
+    div.style.padding='4px 0'; div.style.borderBottom='1px solid #1e293b';
+    div.innerText = new Date(tx.createdAt).toLocaleString() + ' | ' + tx.type + ' | $' + tx.amountUSD + ' | ' + tx.status + (tx.txHash? ' | '+tx.txHash.slice(0,10)+'...':'');
+    el.appendChild(div);
+  });
+}
+
+function switchTab(t){
+  $('tabGame').classList.toggle('active', t==='game');
+  $('tabWallet').classList.toggle('active', t==='wallet');
+  $('tabHistory').classList.toggle('active', t==='history');
+  
+  $('gameTab').classList.toggle('hidden', t!=='game');
+  $('walletTab').classList.toggle('hidden', t!=='wallet');
+  $('historyTab').classList.toggle('hidden', t!=='history');
+  
+  if(t === 'history') loadGameHistory();
+}
+
+function resetVaults(){
+  document.querySelectorAll('.vault').forEach((v,i)=>{
+    v.className='vault'; v.style.opacity='1';
+    v.innerHTML = '🔒<span class="vault-label">बॉक्स '+(i+1)+'</span>';
+  });
+}
+
+async function startGame(){
+  const bet = Number($('betInput').value);
+  if (!bet || bet < 0.10) return alert('कृपया $0.10 या अधिक सही राशि डालें!');
+  if (gameMode === 'vip' && bet < 1) return alert('VIP मोड के लिए कम से कम $1 का बेट डालें!');
+
+  const r = await api('/api/game/start','POST',{ betAmount: bet, mode: gameMode });
+  
+  if (!r.success && r.message.includes('unfinished round')) {
+    if (r.roundId) {
+      await api('/api/game/cashout', 'POST', { roundId: r.roundId });
+    }
+    const retry = await api('/api/game/start','POST',{ betAmount: bet, mode: gameMode });
+    if (!retry.success) return alert(retry.message);
+    return processGameStart(retry);
+  }
+
+  if (!r.success){ alert(r.message); return; }
+  processGameStart(r);
+}
+
+function processGameStart(r) {
+  currentRoundId = r.round.roundId;
+  gameActive = true; openedCount = 0; currentMultiplier = 1.0;
+  resetVaults();
+  
+  $('betInput').style.display = 'none';
+  $('startBtn').style.display = 'none';
+  $('collectBtn').style.display = 'none';
+  $('winDisplay').style.display = 'none';
+  
+  $('statusText').innerText = '10 में से कोई 1 तिजोरी खोलें (9 में सोना है!)';
+  $('fairBox').innerHTML = '<strong>🔒 राउंड चालू है...</strong><br>SHA-512 Hash: ' + r.round.hash.substring(0,32) + '...';
+  $('balance').innerText = r.balance.toFixed(2);
+}
+
+async function openVault(i){
+  if (!gameActive) return;
+  const vault = document.querySelectorAll('.vault')[i];
+  if (vault.classList.contains('opened-win') || vault.classList.contains('disabled')) return;
+
+  const r = await api('/api/game/open','POST',{ roundId: currentRoundId, boxIndex: i });
+  if (!r.success) return alert(r.message);
+
+  if (r.hitBomb){
+    gameActive = false;
+    vault.classList.add('opened-bomb');
+    vault.innerHTML = '💣<span class="vault-label">लॉक!</span>';
+    $('statusText').innerHTML = '<span style="color:#f87171;">ओह! लॉक था। 🛡️ $' + r.refund.toFixed(2) + ' वापस मिले!</span>';
+    $('winDisplay').style.display = 'none';
+    $('balance').innerText = r.balance.toFixed(2);
+    revealAll(r.bombIndex);
+    endUI(r);
+    return;
+  }
+
+  if (r.autoCashout){
+    gameActive = false;
+    vault.classList.add('opened-win');
+    vault.innerHTML = '🪙<span class="vault-label">सोना</span>';
+    
+    $('statusText').innerHTML = '<span style="color:#4ade80;">🎉 सभी सोने की तिजोरियां खोल दीं! $' + r.payout.toFixed(2) + ' जीते!</span>';
+    $('winDisplay').style.display = 'block';
+    $('winDisplay').innerText = '$' + r.payout.toFixed(2) + ' (' + r.multiplier + 'x)';
+    
+    $('balance').innerText = r.balance.toFixed(2);
+    revealAll(r.bombIndex);
+    endUI(r);
+    return;
+  }
+
+  openedCount = r.openedCount;
+  currentMultiplier = r.multiplier;
+  vault.classList.add('opened-win');
+  vault.innerHTML = '🪙<span class="vault-label">सोना</span>'; 
+  
+  $('statusText').innerText = 'शाबाश! ' + openedCount + ' तिजोरी खुल गई। आगे बढ़ें या पैसे निकालें:';
+  $('winDisplay').style.display = 'block';
+  $('winDisplay').innerText = '$' + r.currentWin.toFixed(2) + ' (' + r.multiplier + 'x)'; 
+  $('collectBtn').style.display = 'inline-block';
+  $('collectBtn').innerText = '$' + r.currentWin.toFixed(2) + ' निकालें';
+}
+
+async function collectMoney(){
+  if (!gameActive || openedCount === 0) return;
+  const r = await api('/api/game/cashout','POST',{ roundId: currentRoundId });
+  if (!r.success) return alert(r.message);
+  gameActive = false;
+  $('statusText').innerHTML = '<span style="color:#4ade80;">🎉 बधाई! $' + r.payout.toFixed(2) + ' सुरक्षित निकाल लिए!</span>';
+  $('balance').innerText = r.balance.toFixed(2);
+  revealAll(r.bombIndex);
+  endUI(r);
+}
+
+function revealAll(bombIndex){
+  document.querySelectorAll('.vault').forEach((v,i)=>{
+    if (v.classList.contains('opened-win') || v.classList.contains('opened-bomb')) return;
+    v.classList.add('disabled');
+    if (i === bombIndex){ v.innerHTML = '💣<span class="vault-label">यहाँ लॉक</span>'; v.style.opacity = '0.7'; }
+    else { v.innerHTML = '🪙<span class="vault-label">सोना</span>'; v.style.opacity = '0.5'; }
+  });
+}
+
+function endUI(r){
+  $('betInput').style.display = 'inline-block';
+  $('startBtn').style.display = 'inline-block';
+  $('startBtn').innerText = 'फिर से खेलें';
+  $('collectBtn').style.display = 'none';
+  
+  if (r && r.proof){
+    $('fairBox').innerHTML =
+      '<strong>✅ Provably Fair सबूत:</strong><br>' +
+      '<b>Server Seed:</b> ' + r.proof.serverSeed + '<br>' +
+      '<b>Client Seeds:</b> ' + r.proof.clientSeeds.map(s=>s.slice(0,8)+'...').join(', ') + '<br>' +
+      '<b>SHA-512:</b> ' + r.proof.hash.substring(0,32) + '...<br>' +
+      '<b>Hex:</b> ' + r.proof.hash.substring(0,8) + ' → ' + parseInt(r.proof.hash.substring(0,8),16) + ' % 10 = <b>बॉक्स ' + (r.bombIndex+1) + '</b>';
+  }
+  refreshWallet(); 
+  loadGameHistory();
+}
+
+async function saveUsdtAddress(){
+  const addr = $('usdtAddressInput').value.trim();
+  const r = await api('/api/auth/wallet-address','PUT',{ usdtAddress: addr });
+  if (r.success) showMsg('walletMsg','Address saved ✅', true);
+  else showMsg('walletMsg', r.message, false);
+}
+
+// ✅ अपडेटेड डिपॉजिट फंक्शन (बेस अमाउंट के साथ)
+async function getUniqueDepositAmount() {
+  const baseAmt = Number($('depositBaseAmount').value);
+  if (!baseAmt || baseAmt < 1) return alert('कृपया कम से कम $1 की राशि डालें!');
+
+  const r = await api('/api/wallet/generate-deposit', 'POST', { baseAmount: baseAmt });
+  
+  if (r.success) {
+    $('depositDetails').style.display = 'block';
+    $('uniqueAmount').innerText = r.amountUSD.toFixed(2);
+    $('depositAddress').innerText = r.depositAddress;
+    
+    let checkCount = 0;
+    const interval = setInterval(async () => {
+      await refreshWallet();
+      checkCount++;
+      if (checkCount > 30) clearInterval(interval);
+    }, 10000);
+  } else {
+    alert(r.message);
+  }
+}
+
+async function doWithdraw(){
+  const amt = Number($('withdrawAmount').value);
+  
+  if (!amt || amt < 1) {
+    return showMsg('walletMsg','कृपया कम से कम $1 का अमाउंट डालें!', false);
+  }
+
+  const userAddress = $('usdtAddressInput').value.trim();
+  if (!userAddress) {
+    return showMsg('walletMsg','पहले अपना USDT एड्रेस सेव करें!', false);
+  }
+
+  showMsg('walletMsg','⏳ Processing on-chain transfer...', true);
+  
+  const r = await api('/api/wallet/withdraw','POST',{ amountUSD: amt });
+  
+  if (r.success){ 
+    showMsg('walletMsg','✅ Sent! Tx: ' + r.txHash.slice(0,18) + '...', true); 
+    $('balance').innerText = r.remainingBalance.toFixed(2); 
+    refreshWallet(); 
+  } else {
+    showMsg('walletMsg', r.message, false);
+  }
+}
+
+function copyDepositAddress() {
+  const address = document.getElementById('depositAddress').innerText;
+  navigator.clipboard.writeText(address).then(() => {
+    alert('✅ एड्रेस कॉपी हो गया है!');
+  }).catch(err => {
+    alert('❌ कॉपी नहीं हो पाया, कृपया मैन्युअली सेलेक्ट करके कॉपी करें।');
+  });
+}
+
+function copyReferralCode() {
+  const code = document.getElementById('myReferralCode').innerText;
+  const fullLink = window.location.origin + window.location.pathname + "?ref=" + code;
+  
+  navigator.clipboard.writeText(fullLink).then(() => {
+    alert('✅ रेफरल लिंक कॉपी हो गया!\n\n' + fullLink + '\n\nइसे अपने दोस्तों को भेजें।');
+  }).catch(err => {
+    alert('❌ कॉपी नहीं हो पाया, कृपया मैन्युअली कॉपी करें: ' + fullLink);
+  });
+}
+
+(function autoFillReferral() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const refCode = urlParams.get('ref');
+  if (refCode) {
+    const refInput = document.getElementById('regReferralCode');
+    if (refInput) refInput.value = refCode;
+  }
+})();
+
+(async function init(){
+  if (!token) return;
+  const r = await api('/api/auth/me');
+  if (r.success) enterMain(r.user);
+  else { localStorage.removeItem('gmv_token'); token=''; }
+})();
+
+function doLogout() {
+  localStorage.removeItem('gmv_token');
+  token = '';
+  location.reload();
+}
+</script>
+</body>
+</html>
