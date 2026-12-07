@@ -47,7 +47,7 @@
   .game-history-list .item .win { color: #22c55e; font-weight: bold; }
   .game-history-list .item .lose { color: #ef4444; font-weight: bold; }
 
-  /* ✅ लाइव यूज़र्स एनिमेशन (जोड़ा गया) */
+  /* ✅ लाइव यूज़र्स एनिमेशन */
   @keyframes pulse {
     0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7); }
     70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(74, 222, 128, 0); }
@@ -85,7 +85,7 @@
   <!-- MAIN SCREEN -->
   <div id="mainScreen" class="hidden">
     
-    <!-- ✅ नया लाइव यूज़र्स बैज (जोड़ा गया) -->
+    <!-- ✅ नया लाइव यूज़र्स बैज -->
     <div style="margin-bottom: 15px; display: flex; justify-content: center;">
       <div style="background: rgba(34, 197, 94, 0.2); color: #4ade80; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 8px; border: 1px solid #22c55e;">
         <span style="width: 8px; height: 8px; background: #4ade80; border-radius: 50%; animation: pulse 1.5s infinite;"></span>
@@ -119,7 +119,7 @@
         <div class="vault" onclick="openVault(4)">🔒<span class="vault-label">बॉक्स 5</span></div>
       </div>
 
-      <div class="controls">
+      <div class="controls" id="gameControls">
         <input type="number" id="betInput" value="1" min="0.10" step="0.10" />
         <button id="startBtn" class="btn-start" onclick="startGame()">खेल शुरू करें</button>
         <button id="collectBtn" class="btn-collect" onclick="collectMoney()">पैसे निकालें</button>
@@ -197,7 +197,6 @@ async function doLogin(){
   enterMain(r.user);
 }
 async function doRegister(){
-  // ✅ रजिस्टर करते समय USDT एड्रेस भी भेजें
   const usdtAddr = $('regUsdtAddress').value.trim();
   if (!usdtAddr) return showMsg('authMsg', 'USDT Address is required to register', false);
 
@@ -217,7 +216,7 @@ async function enterMain(user){
   if (user) { $('balance').innerText = (user.balanceUSD||0).toFixed(2); if(user.usdtAddress) $('usdtAddressInput').value = user.usdtAddress; }
   await refreshWallet();
   await loadGameHistory();
-  await updateOnlineCount(); // ✅ लॉगिन होते ही काउंट लोड करें
+  await updateOnlineCount();
 }
 
 async function refreshWallet(){
@@ -229,7 +228,6 @@ async function refreshWallet(){
   }
 }
 
-// ✅ लाइव यूज़र्स काउंट अपडेट करने का फंक्शन (जोड़ा गया)
 async function updateOnlineCount() {
   try {
     const r = await api('/api/game/online');
@@ -241,7 +239,6 @@ async function updateOnlineCount() {
   }
 }
 
-// हर 30 सेकंड में इसे अपडेट करें
 setInterval(updateOnlineCount, 30000);
 
 async function loadGameHistory(){
@@ -308,9 +305,13 @@ async function startGame(){
   currentRoundId = r.round.roundId;
   gameActive = true; openedCount = 0; currentMultiplier = 1.0;
   resetVaults();
+  
+  // ✅ खेल शुरू होते ही बेट इनपुट और स्टार्ट बटन छिपा दें
+  $('betInput').style.display = 'none';
   $('startBtn').style.display = 'none';
   $('collectBtn').style.display = 'none';
   $('winDisplay').style.display = 'none';
+  
   $('statusText').innerText = '5 में से कोई 1 तिजोरी खोलें (4 में सोना है!)';
   $('fairBox').innerHTML = '<strong>🔒 राउंड चालू है...</strong><br>SHA-512 Hash: ' + r.round.hash.substring(0,32) + '...';
   $('balance').innerText = r.balance.toFixed(2);
@@ -337,21 +338,19 @@ async function openVault(i){
   }
 
   if (r.autoCashout){
-  gameActive = false;
-  vault.classList.add('opened-win');
-  // ✅ मल्टीप्लायर को सही बॉक्स पर दिखाएं
-  vault.innerHTML = '🪙<span class="vault-label">' + r.multiplier + 'x</span>';
-  
-  // ✅ स्टेटस टेक्स्ट को सही से अपडेट करें (1.5x की जगह असली 1.8x दिखेगा)
-  $('statusText').innerHTML = '<span style="color:#4ade80;">🎉 सभी सोने की तिजोरियां खोल दीं! $' + r.payout.toFixed(2) + ' जीते!</span>';
-  $('winDisplay').style.display = 'block';
-  $('winDisplay').innerText = '$' + r.payout.toFixed(2) + ' (' + r.multiplier + 'x)'; // ✅ यह लाइन जोड़ी गई है
-  
-  $('balance').innerText = r.balance.toFixed(2);
-  revealAll(r.bombIndex);
-  endUI(r);
-  return;
- }
+    gameActive = false;
+    vault.classList.add('opened-win');
+    vault.innerHTML = '🪙<span class="vault-label">' + r.multiplier + 'x</span>';
+    
+    $('statusText').innerHTML = '<span style="color:#4ade80;">🎉 सभी सोने की तिजोरियां खोल दीं! $' + r.payout.toFixed(2) + ' जीते!</span>';
+    $('winDisplay').style.display = 'block';
+    $('winDisplay').innerText = '$' + r.payout.toFixed(2) + ' (' + r.multiplier + 'x)';
+    
+    $('balance').innerText = r.balance.toFixed(2);
+    revealAll(r.bombIndex);
+    endUI(r);
+    return;
+  }
 
   openedCount = r.openedCount;
   currentMultiplier = r.multiplier;
@@ -385,9 +384,12 @@ function revealAll(bombIndex){
 }
 
 function endUI(r){
+  // ✅ राउंड खत्म होने पर बेट इनपुट और स्टार्ट बटन वापस दिखाएं
+  $('betInput').style.display = 'inline-block';
   $('startBtn').style.display = 'inline-block';
   $('startBtn').innerText = 'फिर से खेलें';
   $('collectBtn').style.display = 'none';
+  
   if (r && r.proof){
     $('fairBox').innerHTML =
       '<strong>✅ Provably Fair सबूत:</strong><br>' +
@@ -407,7 +409,6 @@ async function saveUsdtAddress(){
   else showMsg('walletMsg', r.message, false);
 }
 
-// ✅ यूनिक डिपॉजिट अमाउंट जनरेट करने का फंक्शन
 async function getUniqueDepositAmount() {
   const r = await api('/api/wallet/generate-deposit', 'POST');
   if (r.success) {
@@ -415,12 +416,11 @@ async function getUniqueDepositAmount() {
     $('uniqueAmount').innerText = r.amountUSD.toFixed(2);
     $('depositAddress').innerText = r.depositAddress;
     
-    // हर 10 सेकंड में वॉलेट रिफ्रेश करें ताकि बैलेंस अपने आप अपडेट हो जाए
     let checkCount = 0;
     const interval = setInterval(async () => {
       await refreshWallet();
       checkCount++;
-      if (checkCount > 30) clearInterval(interval); // 5 मिनट बाद रुक जाए
+      if (checkCount > 30) clearInterval(interval);
     }, 10000);
   } else {
     alert(r.message);
