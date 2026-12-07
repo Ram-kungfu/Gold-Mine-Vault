@@ -23,4 +23,7 @@ const gameRoundSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// ✅ 24 घंटे (86400 सेकंड) बाद डेटा अपने आप डिलीट हो जाएगा
+gameRoundSchema.index({ createdAt: 1 }, { expireAfterSeconds: 86400 });
+
 module.exports = mongoose.model('GameRound', gameRoundSchema);
