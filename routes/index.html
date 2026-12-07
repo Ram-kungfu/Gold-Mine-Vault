@@ -40,6 +40,12 @@
   .msg.err { background:#7f1d1d; color:#fecaca; display:block; }
   .history { font-size:11px; text-align:left; color:#94a3b8; max-height:150px; overflow-y:auto; }
   .hidden { display:none !important; }
+
+  /* ✅ नई हिस्ट्री के लिए स्टाइल */
+  .game-history-list { text-align: left; font-size: 12px; max-height: 200px; overflow-y: auto; margin-top: 10px; }
+  .game-history-list .item { padding: 8px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+  .game-history-list .item .win { color: #22c55e; font-weight: bold; }
+  .game-history-list .item .lose { color: #ef4444; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -74,6 +80,7 @@
     <div class="tabs">
       <button id="tabGame" class="active" onclick="switchTab('game')">🎮 खेल</button>
       <button id="tabWallet" onclick="switchTab('wallet')">💰 वॉलेट</button>
+      <button id="tabHistory" onclick="switchTab('history')">📜 हिस्ट्री</button>
     </div>
 
     <!-- GAME TAB -->
@@ -132,11 +139,17 @@
       <div id="walletMsg" class="msg"></div>
       <div class="history" id="txHistory"></div>
     </div>
+
+    <!-- ✅ HISTORY TAB -->
+    <div id="historyTab" class="hidden">
+      <h3 style="color:#fbbf24; text-align:left; margin-bottom:10px;">📜 आपकी पिछली 30 बेट्स (24 घंटे तक)</h3>
+      <div id="gameHistoryList" class="game-history-list"></div>
+    </div>
   </div>
 </div>
 
 <script>
-const API = 'https://gold-mine-vault.onrender.com';
+const API = 'https://gold-mine-vault.onrender.com'; // ✅ अपना Render लिंक यहाँ डालें
 let token = localStorage.getItem('gmv_token') || '';
 let currentRoundId = null;
 let gameActive = false;
@@ -175,7 +188,7 @@ async function enterMain(user){
   if (user) { $('balance').innerText = (user.balanceUSD||0).toFixed(2); if(user.usdtAddress) $('usdtAddressInput').value = user.usdtAddress; }
   await refreshWallet();
   await loadDepositAddress();
-  await loadHistory();
+  await loadGameHistory(); // ✅ हिस्ट्री लोड करें
 }
 
 async function refreshWallet(){
@@ -186,20 +199,35 @@ async function loadDepositAddress(){
   const r = await api('/api/wallet/deposit-address');
   if (r.success){ $('depositAddr').innerText = r.address + ' (Bal: ' + r.usdtBalance + ' USDT)'; }
 }
-async function loadHistory(){
+
+// ✅ गेम हिस्ट्री लोड करने का फंक्शन
+async function loadGameHistory(){
   const r = await api('/api/game/history');
   if (r.success && r.rounds){
-    const el = $('txHistory'); el.innerHTML = '';
+    const el = $('gameHistoryList'); el.innerHTML = '';
+    if(r.rounds.length === 0){ el.innerHTML = '<p style="text-align:center; color:#64748b;">अभी तक कोई गेम नहीं खेला गया।</p>'; return; }
+    
     r.rounds.forEach(rd => {
       const div = document.createElement('div');
-      div.style.padding='4px 0';
-      div.style.borderBottom='1px solid #1e293b';
-      const res = rd.hitBomb ? '💣 Bomb' : (rd.payout>0 ? '🪙 +$'+rd.payout.toFixed(2) : '—');
-      div.innerText = new Date(rd.createdAt).toLocaleString() + ' | $' + rd.betAmount + ' | ' + res;
+      div.className = 'item';
+      const date = new Date(rd.createdAt).toLocaleString();
+      let result = '';
+      if(rd.hitBomb) result = '<span class="lose">💣 बम (-$' + rd.betAmount.toFixed(2) + ')</span>';
+      else if(rd.cashedOut) result = '<span class="win">🪙 ' + rd.finalMultiplier + 'x (+$' + rd.payout.toFixed(2) + ')</span>';
+      else result = '<span>⏳ अधूरा</span>';
+
+      div.innerHTML = `
+        <div>
+          <div style="color:#f8fafc; font-weight:bold; margin-bottom:4px;">बेट: $${rd.betAmount.toFixed(2)}</div>
+          <div style="color:#64748b; font-size:10px;">${date}</div>
+        </div>
+        <div>${result}</div>
+      `;
       el.appendChild(div);
     });
   }
 }
+
 function renderTx(txs){
   const el = $('txHistory'); el.innerHTML = '';
   txs.forEach(tx => {
@@ -213,8 +241,13 @@ function renderTx(txs){
 function switchTab(t){
   $('tabGame').classList.toggle('active', t==='game');
   $('tabWallet').classList.toggle('active', t==='wallet');
+  $('tabHistory').classList.toggle('active', t==='history'); // ✅ नया टैब
+  
   $('gameTab').classList.toggle('hidden', t!=='game');
   $('walletTab').classList.toggle('hidden', t!=='wallet');
+  $('historyTab').classList.toggle('hidden', t!=='history'); // ✅ नया टैब कंटेंट
+  
+  if(t === 'history') loadGameHistory(); // जब हिस्ट्री टैब खोलें तो लोड करें
 }
 
 function resetVaults(){
@@ -252,7 +285,7 @@ async function openVault(i){
     gameActive = false;
     vault.classList.add('opened-bomb');
     vault.innerHTML = '💣<span class="vault-label">लॉक!</span>';
-    $('statusText').innerHTML = '<span style="color:#f87171;">ओह! लॉक था। 🛡️ ₹/$ ' + r.refund.toFixed(2) + ' वापस मिले!</span>';
+    $('statusText').innerHTML = '<span style="color:#f87171;">ओह! लॉक था। 🛡️ $' + r.refund.toFixed(2) + ' वापस मिले!</span>';
     $('winDisplay').style.display = 'none';
     $('balance').innerText = r.balance.toFixed(2);
     revealAll(r.bombIndex);
@@ -315,7 +348,8 @@ function endUI(r){
       '<b>SHA-512:</b> ' + r.proof.hash.substring(0,32) + '...<br>' +
       '<b>Hex:</b> ' + r.proof.hash.substring(0,8) + ' → ' + parseInt(r.proof.hash.substring(0,8),16) + ' % 5 = <b>बॉक्स ' + (r.bombIndex+1) + '</b>';
   }
-  refreshWallet(); loadHistory();
+  refreshWallet(); 
+  loadGameHistory(); // ✅ गेम खत्म होने पर हिस्ट्री अपडेट करें
 }
 
 async function saveUsdtAddress(){
@@ -349,4 +383,4 @@ async function doWithdraw(){
 })();
 </script>
 </body>
-  </html>
+ </html>
