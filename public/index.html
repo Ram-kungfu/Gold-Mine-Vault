@@ -175,9 +175,15 @@
         <button class="btn-gray" onclick="saveUsdtAddress()">Save Address</button>
       </div>
 
-      <!-- ✅ ऑटोमैटिक USDT डिपॉजिट -->
+      <!-- ✅ ऑटोमैटिक USDT डिपॉजिट (नया इनपुट बॉक्स जोड़ा गया) -->
       <div class="fair-panel" style="border-color:#38bdf8;">
         <strong>💵 ऑटोमैटिक USDT डिपॉजिट:</strong><br />
+        
+        <div class="form-row" style="margin-top:10px;">
+          <label>कितने डॉलर जमा करने हैं? (जैसे: 10, 20, 100)</label>
+          <input type="number" id="depositBaseAmount" value="10" min="1" style="width:100%; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold;" />
+        </div>
+
         <button class="btn-start" style="margin-top:10px; font-size:13px; width:100%;" onclick="getUniqueDepositAmount()">पैसे जमा करने के लिए क्लिक करें</button>
         
         <div id="depositDetails" style="display:none; margin-top:15px; background:#0b1120; padding:10px; border-radius:8px;">
@@ -229,7 +235,7 @@ let currentRoundId = null;
 let gameActive = false;
 let openedCount = 0;
 let currentMultiplier = 1.0;
-let gameMode = 'normal'; // ✅ मोड वेरिएबल
+let gameMode = 'normal';
 
 function $(id){ return document.getElementById(id); }
 function showMsg(id, text, ok){
@@ -244,7 +250,6 @@ async function api(path, method='GET', body){
   return res.json();
 }
 
-// ✅ मोड सेट करने का फंक्शन
 function setMode(mode) {
   gameMode = mode;
   const btnNormal = document.getElementById('modeNormal');
@@ -262,7 +267,6 @@ function setMode(mode) {
   }
 }
 
-// ✅ + और - बटन के लिए फंक्शन
 function changeBet(amount) {
   let current = parseFloat($('betInput').value) || 0;
   let newVal = current + amount;
@@ -270,7 +274,6 @@ function changeBet(amount) {
   $('betInput').value = newVal.toFixed(2);
 }
 
-// ✅ जल्दी चुनने वाले बटन के लिए फंक्शन
 function setBet(amount) {
   $('betInput').value = amount.toFixed(2);
 }
@@ -290,7 +293,7 @@ async function doRegister(){
     username: $('authUser').value.trim(), 
     password: $('authPass').value,
     usdtAddress: usdtAddr,
-    referralCode: $('regReferralCode').value.trim() // ✅ रेफरल कोड पास करें
+    referralCode: $('regReferralCode').value.trim()
   });
   if (!r.success) return showMsg('authMsg', r.message, false);
   token = r.token; localStorage.setItem('gmv_token', token);
@@ -303,7 +306,7 @@ async function enterMain(user){
   if (user) { 
     $('balance').innerText = (user.balanceUSD||0).toFixed(2); 
     if(user.usdtAddress) $('usdtAddressInput').value = user.usdtAddress; 
-    if(user.referralCode) $('myReferralCode').innerText = user.referralCode; // ✅ रेफरल कोड दिखाएं
+    if(user.referralCode) $('myReferralCode').innerText = user.referralCode;
   }
   await refreshWallet();
   await loadGameHistory();
@@ -387,36 +390,31 @@ function resetVaults(){
   });
 }
 
- async function startGame(){
+async function startGame(){
   const bet = Number($('betInput').value);
   if (!bet || bet < 0.10) return alert('कृपया $0.10 या अधिक सही राशि डालें!');
   if (gameMode === 'vip' && bet < 1) return alert('VIP मोड के लिए कम से कम $1 का बेट डालें!');
 
   const r = await api('/api/game/start','POST',{ betAmount: bet, mode: gameMode });
   
-  // ✅ अगर पुराना राउंड अधूरा है, तो पहले उसे खत्म करें
   if (!r.success && r.message.includes('unfinished round')) {
-    // पुराने राउंड को कैशआउट (रद्द) करें
     if (r.roundId) {
       await api('/api/game/cashout', 'POST', { roundId: r.roundId });
     }
-    // फिर से नया गेम शुरू करने की कोशिश करें
     const retry = await api('/api/game/start','POST',{ betAmount: bet, mode: gameMode });
     if (!retry.success) return alert(retry.message);
-    return processGameStart(retry); // नया राउंड शुरू करें
+    return processGameStart(retry);
   }
 
   if (!r.success){ alert(r.message); return; }
-  processGameStart(r); // सीधा नया राउंड शुरू करें
+  processGameStart(r);
 }
 
-// ✅ गेम शुरू करने का सही तरीका (UI अपडेट)
 function processGameStart(r) {
   currentRoundId = r.round.roundId;
   gameActive = true; openedCount = 0; currentMultiplier = 1.0;
   resetVaults();
   
-  // ✅ खेल शुरू होते ही बेट इनपुट और स्टार्ट बटन छिपा दें
   $('betInput').style.display = 'none';
   $('startBtn').style.display = 'none';
   $('collectBtn').style.display = 'none';
@@ -435,7 +433,6 @@ async function openVault(i){
   const r = await api('/api/game/open','POST',{ roundId: currentRoundId, boxIndex: i });
   if (!r.success) return alert(r.message);
 
-  // 1. अगर बम फूटा (लॉक)
   if (r.hitBomb){
     gameActive = false;
     vault.classList.add('opened-bomb');
@@ -448,7 +445,6 @@ async function openVault(i){
     return;
   }
 
-  // 2. अगर सारे सोने के बॉक्स खुल गए (Auto Cashout)
   if (r.autoCashout){
     gameActive = false;
     vault.classList.add('opened-win');
@@ -464,15 +460,14 @@ async function openVault(i){
     return;
   }
 
-  // 3. अगर सुरक्षित सोने का बॉक्स खुला (खेल चालू रहेगा)
   openedCount = r.openedCount;
   currentMultiplier = r.multiplier;
   vault.classList.add('opened-win');
-  vault.innerHTML = '🪙<span class="vault-label">सोना</span>'; // ✅ बॉक्स पर सिर्फ सोना दिखेगा
+  vault.innerHTML = '🪙<span class="vault-label">सोना</span>'; 
   
   $('statusText').innerText = 'शाबाश! ' + openedCount + ' तिजोरी खुल गई। आगे बढ़ें या पैसे निकालें:';
   $('winDisplay').style.display = 'block';
-  $('winDisplay').innerText = '$' + r.currentWin.toFixed(2) + ' (' + r.multiplier + 'x)'; // ✅ असली मल्टीप्लायर ऊपर दिखेगा
+  $('winDisplay').innerText = '$' + r.currentWin.toFixed(2) + ' (' + r.multiplier + 'x)'; 
   $('collectBtn').style.display = 'inline-block';
   $('collectBtn').innerText = '$' + r.currentWin.toFixed(2) + ' निकालें';
 }
@@ -498,7 +493,6 @@ function revealAll(bombIndex){
 }
 
 function endUI(r){
-  // ✅ राउंड खत्म होने पर बेट इनपुट और स्टार्ट बटन वापस दिखाएं
   $('betInput').style.display = 'inline-block';
   $('startBtn').style.display = 'inline-block';
   $('startBtn').innerText = 'फिर से खेलें';
@@ -523,8 +517,13 @@ async function saveUsdtAddress(){
   else showMsg('walletMsg', r.message, false);
 }
 
+// ✅ अपडेटेड डिपॉजिट फंक्शन (बेस अमाउंट के साथ)
 async function getUniqueDepositAmount() {
-  const r = await api('/api/wallet/generate-deposit', 'POST');
+  const baseAmt = Number($('depositBaseAmount').value);
+  if (!baseAmt || baseAmt < 1) return alert('कृपया कम से कम $1 की राशि डालें!');
+
+  const r = await api('/api/wallet/generate-deposit', 'POST', { baseAmount: baseAmt });
+  
   if (r.success) {
     $('depositDetails').style.display = 'block';
     $('uniqueAmount').innerText = r.amountUSD.toFixed(2);
@@ -575,10 +574,8 @@ function copyDepositAddress() {
   });
 }
 
-// ✅ रेफरल कोड कॉपी करने का फंक्शन
 function copyReferralCode() {
   const code = document.getElementById('myReferralCode').innerText;
-  // ✅ पूरी लिंक बनाएं (जिसमें कोड भी हो)
   const fullLink = window.location.origin + window.location.pathname + "?ref=" + code;
   
   navigator.clipboard.writeText(fullLink).then(() => {
@@ -588,7 +585,6 @@ function copyReferralCode() {
   });
 }
 
- // ✅ लिंक से रेफरल कोड निकालें और बॉक्स में भरें
 (function autoFillReferral() {
   const urlParams = new URLSearchParams(window.location.search);
   const refCode = urlParams.get('ref');
@@ -597,7 +593,7 @@ function copyReferralCode() {
     if (refInput) refInput.value = refCode;
   }
 })();
-// Auto login if token exists
+
 (async function init(){
   if (!token) return;
   const r = await api('/api/auth/me');
@@ -605,11 +601,11 @@ function copyReferralCode() {
   else { localStorage.removeItem('gmv_token'); token=''; }
 })();
 
- function doLogout() {
+function doLogout() {
   localStorage.removeItem('gmv_token');
   token = '';
-  location.reload(); // पेज को रिफ्रेश करें ताकि लॉगिन स्क्रीन दिखे
- }
+  location.reload();
+}
 </script>
 </body>
 </html>
