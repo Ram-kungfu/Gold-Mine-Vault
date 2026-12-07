@@ -35,7 +35,7 @@ router.post('/start', auth, async (req, res) => {
       userId: user._id,
       cashedOut: false,
       hitBomb: false,
-      createdAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) }
+      createdAt: { $gte: new Date(Date.now() - 1 * 60 * 1000) }
     });
     if (activeRound) {
       return res.status(400).json({
