@@ -387,10 +387,46 @@ function resetVaults(){
   });
 }
 
-async function startGame(){
+ async function startGame(){
   const bet = Number($('betInput').value);
   if (!bet || bet < 0.10) return alert('कृपया $0.10 या अधिक सही राशि डालें!');
   if (gameMode === 'vip' && bet < 1) return alert('VIP मोड के लिए कम से कम $1 का बेट डालें!');
+
+  const r = await api('/api/game/start','POST',{ betAmount: bet, mode: gameMode });
+  
+  // ✅ अगर पुराना राउंड अधूरा है, तो पहले उसे खत्म करें
+  if (!r.success && r.message.includes('unfinished round')) {
+    // पुराने राउंड को कैशआउट (रद्द) करें
+    if (r.roundId) {
+      await api('/api/game/cashout', 'POST', { roundId: r.roundId });
+    }
+    // फिर से नया गेम शुरू करने की कोशिश करें
+    const retry = await api('/api/game/start','POST',{ betAmount: bet, mode: gameMode });
+    if (!retry.success) return alert(retry.message);
+    return processGameStart(retry); // नया राउंड शुरू करें
+  }
+
+  if (!r.success){ alert(r.message); return; }
+  processGameStart(r); // सीधा नया राउंड शुरू करें
+}
+
+// ✅ गेम शुरू करने का सही तरीका (UI अपडेट)
+function processGameStart(r) {
+  currentRoundId = r.round.roundId;
+  gameActive = true; openedCount = 0; currentMultiplier = 1.0;
+  resetVaults();
+  
+  // ✅ खेल शुरू होते ही बेट इनपुट और स्टार्ट बटन छिपा दें
+  $('betInput').style.display = 'none';
+  $('startBtn').style.display = 'none';
+  $('collectBtn').style.display = 'none';
+  $('winDisplay').style.display = 'none';
+  
+  $('statusText').innerText = '10 में से कोई 1 तिजोरी खोलें (9 में सोना है!)';
+  $('fairBox').innerHTML = '<strong>🔒 राउंड चालू है...</strong><br>SHA-512 Hash: ' + r.round.hash.substring(0,32) + '...';
+  $('balance').innerText = r.balance.toFixed(2);
+}
+ 
 
   // ✅ सर्वर को mode भेजें
   const r = await api('/api/game/start','POST',{ betAmount: bet, mode: gameMode });
