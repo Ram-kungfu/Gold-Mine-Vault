@@ -305,15 +305,21 @@ async function openVault(i){
   }
 
   if (r.autoCashout){
-    gameActive = false;
-    vault.classList.add('opened-win');
-    vault.innerHTML = '🪙<span class="vault-label">' + r.multiplier + 'x</span>';
-    $('statusText').innerHTML = '<span style="color:#4ade80;">🎉 सभी सोने की तिजोरियां खोल दीं! $' + r.payout.toFixed(2) + ' जीते!</span>';
-    $('balance').innerText = r.balance.toFixed(2);
-    revealAll(r.bombIndex);
-    endUI(r);
-    return;
-  }
+  gameActive = false;
+  vault.classList.add('opened-win');
+  // ✅ मल्टीप्लायर को सही बॉक्स पर दिखाएं
+  vault.innerHTML = '🪙<span class="vault-label">' + r.multiplier + 'x</span>';
+  
+  // ✅ स्टेटस टेक्स्ट को सही से अपडेट करें (1.5x की जगह असली 1.8x दिखेगा)
+  $('statusText').innerHTML = '<span style="color:#4ade80;">🎉 सभी सोने की तिजोरियां खोल दीं! $' + r.payout.toFixed(2) + ' जीते!</span>';
+  $('winDisplay').style.display = 'block';
+  $('winDisplay').innerText = '$' + r.payout.toFixed(2) + ' (' + r.multiplier + 'x)'; // ✅ यह लाइन जोड़ी गई है
+  
+  $('balance').innerText = r.balance.toFixed(2);
+  revealAll(r.bombIndex);
+  endUI(r);
+  return;
+ }
 
   openedCount = r.openedCount;
   currentMultiplier = r.multiplier;
