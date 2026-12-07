@@ -74,6 +74,11 @@
       <label>USDT (BEP-20) Address (ज़रूरी है)</label>
       <input id="regUsdtAddress" type="text" placeholder="0x..." />
     </div>
+    <!-- ✅ रेफरल कोड डालने का बॉक्स -->
+    <div class="form-row">
+      <label>Referral Code (अगर किसी ने भेजा है)</label>
+      <input id="regReferralCode" type="text" placeholder="जैसे: RAMBHAI1234" />
+    </div>
     <div class="controls">
       <button class="btn-start" onclick="doLogin()">Login</button>
       <button class="btn-gray" onclick="doRegister()">Register</button>
@@ -191,6 +196,19 @@
         <button class="btn-collect" style="display:block; width:100%; padding:12px; border:none; border-radius:8px; background:#22c55e; color:#0f172a; font-size:15px; font-weight:bold; cursor:pointer;" onclick="doWithdraw()">⚡ Auto Withdraw USDT</button>
       </div>
 
+      <!-- ✅ रेफरल सेक्शन -->
+      <div class="fair-panel" style="border-color:#fbbf24; margin-top:15px;">
+        <strong>🤝 रेफरल प्रोग्राम:</strong><br />
+        <p style="font-size:11px; margin:5px 0;">अपने दोस्तों को बुलाएं और कमाएं!</p>
+        
+        <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:8px; border-radius:6px; margin-bottom:10px;">
+          <b id="myReferralCode" style="font-size:16px; color:#fbbf24;">LOADING...</b>
+          <button onclick="copyReferralCode()" style="background:#38bdf8; color:#0f172a; border:none; padding:6px 10px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">📋 कॉपी</button>
+        </div>
+        
+        <p style="font-size:11px; color:#4ade80;">💰 आपको $0.30 बोनस मिलेगा (हर रेफरल पर) + 5% लाइफटाइम कमीशन!</p>
+      </div>
+
       <div id="walletMsg" class="msg"></div>
       <div class="history" id="txHistory"></div>
     </div>
@@ -270,7 +288,8 @@ async function doRegister(){
   const r = await api('/api/auth/register','POST',{ 
     username: $('authUser').value.trim(), 
     password: $('authPass').value,
-    usdtAddress: usdtAddr
+    usdtAddress: usdtAddr,
+    referralCode: $('regReferralCode').value.trim() // ✅ रेफरल कोड पास करें
   });
   if (!r.success) return showMsg('authMsg', r.message, false);
   token = r.token; localStorage.setItem('gmv_token', token);
@@ -280,7 +299,11 @@ async function doRegister(){
 async function enterMain(user){
   $('authScreen').classList.add('hidden');
   $('mainScreen').classList.remove('hidden');
-  if (user) { $('balance').innerText = (user.balanceUSD||0).toFixed(2); if(user.usdtAddress) $('usdtAddressInput').value = user.usdtAddress; }
+  if (user) { 
+    $('balance').innerText = (user.balanceUSD||0).toFixed(2); 
+    if(user.usdtAddress) $('usdtAddressInput').value = user.usdtAddress; 
+    if(user.referralCode) $('myReferralCode').innerText = user.referralCode; // ✅ रेफरल कोड दिखाएं
+  }
   await refreshWallet();
   await loadGameHistory();
   await updateOnlineCount();
@@ -528,6 +551,14 @@ function copyDepositAddress() {
     alert('✅ एड्रेस कॉपी हो गया है!');
   }).catch(err => {
     alert('❌ कॉपी नहीं हो पाया, कृपया मैन्युअली सेलेक्ट करके कॉपी करें।');
+  });
+}
+
+// ✅ रेफरल कोड कॉपी करने का फंक्शन
+function copyReferralCode() {
+  const code = document.getElementById('myReferralCode').innerText;
+  navigator.clipboard.writeText(code).then(() => {
+    alert('✅ रेफरल कोड कॉपी हो गया!');
   });
 }
 
