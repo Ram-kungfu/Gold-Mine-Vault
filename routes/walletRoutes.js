@@ -36,16 +36,45 @@ router.get('/deposit-address', auth, async (req, res) => {
 });
 
 // 3. Submit tx hash to verify deposit and credit (Manual Entry)
-router.post('/deposit', auth, async (req, res) => {
+router.post('/generate-deposit', auth, async (req, res) => {
   try {
-    const { txHash } = req.body;
-    const result = await verifyDeposit(req.userId, txHash);
-    res.json({ success: true, ...result });
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    // ✅ यूज़र का बेस अमाउंट लें (डिफ़ॉल्ट 10 डॉलर)
+    const baseAmount = Number(req.body.baseAmount) || 10;
+    
+    if (baseAmount < 1) {
+      return res.status(400).json({ success: false, message: 'Minimum deposit is $1' });
+    }
+
+    // यूनिक सेंट जोड़ें (जैसे $10.25 या $100.87)
+    const uniqueCents = Math.floor(Math.random() * 99) + 1; 
+    const uniqueAmount = +(baseAmount + (uniqueCents / 100)).toFixed(2);
+
+    // पुराने pending डिपॉजिट हटाएं
+    user.pendingDeposits = user.pendingDeposits.filter(d => d.status === 'confirmed');
+
+    // नया यूनिक अमाउंट सेव करें
+    user.pendingDeposits.push({
+      amountUSD: uniqueAmount,
+      status: 'pending',
+      createdAt: new Date()
+    });
+    await user.save();
+
+    const adminWallet = new ethers.Wallet(process.env.ADMIN_PRIVATE_KEY);
+    
+    res.json({
+      success: true,
+      depositAddress: adminWallet.address,
+      amountUSD: uniqueAmount,
+      message: `कृपया बिल्कुल $${uniqueAmount.toFixed(2)} USDT (BEP-20) भेजें। 1 मिनट में आपका बैलेंस अपने आप जुड़ जाएगा।`
+    });
   } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
+    res.status(500).json({ success: false, message: err.message });
   }
 });
-
 // 4. Withdraw to user's USDT wallet (Unlimited, Min $1)
 router.post('/withdraw', auth, async (req, res) => {
   try {
