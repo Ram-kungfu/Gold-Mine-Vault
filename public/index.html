@@ -98,8 +98,9 @@
     </div>
 
     <div class="wallet-bar">
-      <span>बैलेंस: <span class="balance">$<span id="balance">0.00</span></span></span>
-      <span class="shield-badge">🛡️ 50% रिफंड</span>
+  <span>बैलेंस: <span class="balance">$<span id="balance">0.00</span></span></span>
+  <span class="shield-badge">🛡️ 50% रिफंड</span>
+  <button onclick="doLogout()" style="background:#ef4444; color:#fff; border:none; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; flex:0 0 auto;">Logout</button>
     </div>
 
     <div class="tabs">
@@ -569,6 +570,12 @@ function copyReferralCode() {
   if (r.success) enterMain(r.user);
   else { localStorage.removeItem('gmv_token'); token=''; }
 })();
+
+ function doLogout() {
+  localStorage.removeItem('gmv_token');
+  token = '';
+  location.reload(); // पेज को रिफ्रेश करें ताकि लॉगिन स्क्रीन दिखे
+ }
 </script>
 </body>
 </html>
