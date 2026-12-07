@@ -119,10 +119,27 @@
         <div class="vault" onclick="openVault(4)">🔒<span class="vault-label">बॉक्स 5</span></div>
       </div>
 
-      <div class="controls" id="gameControls">
-        <input type="number" id="betInput" value="1" min="0.10" step="0.10" />
-        <button id="startBtn" class="btn-start" onclick="startGame()">खेल शुरू करें</button>
-        <button id="collectBtn" class="btn-collect" onclick="collectMoney()">पैसे निकालें</button>
+      <div class="controls" id="gameControls" style="flex-direction: column; gap: 10px;">
+  <!-- + और - वाले बटन -->
+  <div style="display: flex; gap: 5px; justify-content: center; align-items: center;">
+    <button onclick="changeBet(-0.10)" style="background:#334155; color:white; width:45px; height:45px; font-size:22px; border-radius:8px; border:1px solid #475569; cursor:pointer;">−</button>
+    
+    <input type="number" id="betInput" value="1" min="0.10" step="0.10" style="width:110px; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold;" />
+    
+    <button onclick="changeBet(0.10)" style="background:#334155; color:white; width:45px; height:45px; font-size:22px; border-radius:8px; border:1px solid #475569; cursor:pointer;">+</button>
+  </div>
+
+  <!-- जल्दी चुनने वाले बटन (Quick Select) -->
+  <div style="display: flex; gap: 5px; width: 100%;">
+    <button onclick="setBet(0.10)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$0.10</button>
+    <button onclick="setBet(0.50)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$0.50</button>
+    <button onclick="setBet(1)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$1</button>
+    <button onclick="setBet(5)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$5</button>
+  </div>
+
+  <!-- खेल शुरू करें और पैसे निकालें बटन -->
+  <button id="startBtn" class="btn-start" style="width:100%;" onclick="startGame()">खेल शुरू करें</button>
+  <button id="collectBtn" class="btn-collect" style="width:100%;" onclick="collectMoney()">पैसे निकालें</button>
       </div>
 
       <div class="fair-panel" id="fairBox">
@@ -290,6 +307,18 @@ function resetVaults(){
   });
 }
 
+ // ✅ + और - बटन के लिए फंक्शन
+function changeBet(amount) {
+  let current = parseFloat(document.getElementById('betInput').value) || 0;
+  let newVal = current + amount;
+  if (newVal < 0.10) newVal = 0.10; // कम से कम $0.10
+  document.getElementById('betInput').value = newVal.toFixed(2);
+}
+
+// ✅ जल्दी चुनने वाले बटन के लिए फंक्शन
+function setBet(amount) {
+  document.getElementById('betInput').value = amount.toFixed(2);
+ }
 async function startGame(){
   const bet = Number($('betInput').value);
   if (!bet || bet < 0.10) return alert('कृपया $0.10 या अधिक सही राशि डालें!');
