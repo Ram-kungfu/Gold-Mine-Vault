@@ -9,10 +9,11 @@ const gameRoundSchema = new mongoose.Schema(
       index: true
     },
     betAmount: { type: Number, required: true },
+    mode: { type: String, enum: ['normal', 'vip'], default: 'normal' }, // ✅ VIP / Normal मोड के लिए
     serverSeed: { type: String, required: true },
     clientSeeds: { type: [String], required: true },
     hash: { type: String, required: true },
-    bombIndex: { type: Number, required: true },
+    bombIndex: { type: Number, required: true }, // 10 बॉक्स में 1 बम
     openedBoxes: { type: [Number], default: [] },
     cashedOut: { type: Boolean, default: false },
     hitBomb: { type: Boolean, default: false },
