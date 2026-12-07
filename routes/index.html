@@ -181,8 +181,12 @@
   <label>Withdraw Amount (USD)</label>
   <input id="withdrawAmount" type="number" min="1" step="0.5" placeholder="2" style="width:100%; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold; margin-bottom:10px;" />
   
-  <button class="btn-collect" style="display:block; width:100%; padding:12px; border:none; border-radius:8px; background:#22c55e; color:#0f172a; font-size:15px; font-weight:bold; cursor:pointer;" onclick="doWithdraw()">⚡ Auto Withdraw USDT</button>
+    <button class="btn-collect" style="display:block; width:100%; padding:12px; border:none; border-radius:8px; background:#22c55e; color:#0f172a; font-size:15px; font-weight:bold; cursor:pointer;" onclick="doWithdraw()">⚡ Auto Withdraw USDT</button>
 </div>
+
+<div id="walletMsg" class="msg"></div>
+<div class="history" id="txHistory"></div>
+      </div>
 
     <!-- ✅ HISTORY TAB -->
     <div id="historyTab" class="hidden">
