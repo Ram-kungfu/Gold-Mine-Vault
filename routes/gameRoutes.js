@@ -99,10 +99,32 @@ router.post('/open', auth, async (req, res) => {
       return res.status(400).json({ success: false, message: result.status });
     }
 
+    // 💣 Bomb Hit (हारने पर रेफरल कमीशन)
     if (result.status === 'hit_bomb') {
       user.balanceUSD = +(user.balanceUSD + result.refund).toFixed(2);
       await user.save();
       await round.save();
+
+      // ✅ ऑटोमैटिक रेफरल कमीशन (सिर्फ हारने पर 5%)
+      if (user.referredBy) {
+        const commission = result.houseProfit * 0.05; // 5% कमीशन
+        if (commission > 0) {
+          const referrer = await User.findById(user.referredBy);
+          if (referrer) {
+            referrer.balanceUSD = +(referrer.balanceUSD + commission).toFixed(2);
+            referrer.referralEarnings = +(referrer.referralEarnings + commission).toFixed(2);
+            await referrer.save();
+
+            await Transaction.create({
+              userId: referrer._id,
+              type: 'deposit',
+              amountUSD: commission,
+              status: 'success',
+              note: `रेफरल कमीशन (${user.username} हारा)`
+            });
+          }
+        }
+      }
 
       await Transaction.create({
         userId: user._id,
@@ -126,6 +148,7 @@ router.post('/open', auth, async (req, res) => {
       });
     }
 
+    // 🪙 Auto Cashout (सारे बॉक्स खुलने पर)
     if (result.status === 'auto_cashout') {
       user.balanceUSD = +(user.balanceUSD + result.payout).toFixed(2);
       user.totalWins += 1;
@@ -171,7 +194,7 @@ router.post('/open', auth, async (req, res) => {
 });
 
 // ==========================================
-// 3. Cash out
+// 3. Cash out (मैन्युअल निकासी)
 // ==========================================
 router.post('/cashout', auth, async (req, res) => {
   try {
@@ -222,7 +245,7 @@ router.post('/cashout', auth, async (req, res) => {
 });
 
 // ==========================================
-// 4. History (Game + Wallet)
+// 4. History (गेम हिस्ट्री)
 // ==========================================
 router.get('/history', auth, async (req, res) => {
   try {
@@ -237,7 +260,7 @@ router.get('/history', auth, async (req, res) => {
 });
 
 // ==========================================
-// 5. Online Users Count
+// 5. Online Users Count (लाइव यूज़र्स)
 // ==========================================
 router.get('/online', async (req, res) => {
   try {
