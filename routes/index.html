@@ -464,9 +464,23 @@ async function getUniqueDepositAmount() {
 
 async function doWithdraw(){
   const amt = Number($('withdrawAmount').value);
-  if (!amt || amt < 1) return showMsg('walletMsg','Min $1', false);
+  
+  // चेक करें कि अमाउंट सही है या नहीं (कम से कम $1)
+  if (!amt || amt < 1) {
+    return showMsg('walletMsg','कृपया कम से कम $1 का अमाउंट डालें!', false);
+  }
+
+  // यूज़र का पता लगाएं
+  const userAddress = $('usdtAddressInput').value.trim();
+  if (!userAddress) {
+    return showMsg('walletMsg','पहले अपना USDT एड्रेस सेव करें!', false);
+  }
+
   showMsg('walletMsg','⏳ Processing on-chain transfer...', true);
+  
+  // सर्वर को रिक्वेस्ट भेजें
   const r = await api('/api/wallet/withdraw','POST',{ amountUSD: amt });
+  
   if (r.success){ 
     showMsg('walletMsg','✅ Sent! Tx: ' + r.txHash.slice(0,18) + '...', true); 
     $('balance').innerText = r.remainingBalance.toFixed(2); 
@@ -474,7 +488,7 @@ async function doWithdraw(){
   } else {
     showMsg('walletMsg', r.message, false);
   }
-}
+ }
 
 // Auto login if token exists
 (async function init(){
