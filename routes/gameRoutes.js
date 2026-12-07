@@ -11,8 +11,8 @@ const router = express.Router();
 router.post('/start', auth, async (req, res) => {
   try {
     const betAmount = Number(req.body.betAmount);
-    if (!betAmount || betAmount < 1) {
-      return res.status(400).json({ success: false, message: 'Minimum bet is $1' });
+    if (!betAmount || betAmount < 0.10) { // अब सिर्फ $0.10 की लिमिट है
+        return res.status(400).json({ success: false, message: 'Minimum bet is $0.10' });
     }
 
     const user = await User.findById(req.userId);
