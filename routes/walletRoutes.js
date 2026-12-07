@@ -1,12 +1,13 @@
 const express = require('express');
 const auth = require('../middleware/auth');
 const { withdrawUSDT, verifyDeposit, getPlatformWalletInfo } = require('../services/walletService');
+const { ethers } = require('ethers'); // ✅ यूनिक एड्रेस के लिए जोड़ा गया
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 
 const router = express.Router();
 
-// Get user balance + transactions
+// 1. Get user balance + transactions
 router.get('/balance', auth, async (req, res) => {
   try {
     const user = await User.findById(req.userId).select('-password');
@@ -24,7 +25,7 @@ router.get('/balance', auth, async (req, res) => {
   }
 });
 
-// Platform deposit address (so player knows where to send USDT)
+// 2. Platform deposit address (so player knows where to send USDT)
 router.get('/deposit-address', auth, async (req, res) => {
   try {
     const info = await getPlatformWalletInfo();
@@ -34,7 +35,7 @@ router.get('/deposit-address', auth, async (req, res) => {
   }
 });
 
-// Submit tx hash to verify deposit and credit
+// 3. Submit tx hash to verify deposit and credit (Manual Entry)
 router.post('/deposit', auth, async (req, res) => {
   try {
     const { txHash } = req.body;
@@ -45,7 +46,7 @@ router.post('/deposit', auth, async (req, res) => {
   }
 });
 
-// Withdraw to user's USDT wallet
+// 4. Withdraw to user's USDT wallet (Unlimited, Min $1)
 router.post('/withdraw', auth, async (req, res) => {
   try {
     const amountUSD = Number(req.body.amountUSD);
@@ -75,6 +76,43 @@ router.post('/withdraw', auth, async (req, res) => {
     });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+// ✅ 5. नया रास्ता: यूनिक अमाउंट जनरेट करना (Auto Deposit के लिए)
+router.post('/generate-deposit', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    // यूनिक अमाउंट बनाएं (जैसे $10.00 से $15.99 के बीच)
+    const baseAmount = 10; 
+    const uniqueCents = Math.floor(Math.random() * 99) + 1; 
+    const uniqueAmount = baseAmount + (uniqueCents / 100);
+
+    // अगर यूज़र के पहले से pending डिपॉजिट हैं, तो उन्हें रिफ्रेश कर दें
+    // ताकि वे पुराने यूनिक अमाउंट से कन्फ्यूज न हों
+    user.pendingDeposits = user.pendingDeposits.filter(d => d.status === 'confirmed');
+
+    // इसे यूज़र के pendingDeposits में सेव करें
+    user.pendingDeposits.push({
+      amountUSD: uniqueAmount,
+      status: 'pending',
+      createdAt: new Date()
+    });
+    await user.save();
+
+    // एडमिन का एड्रेस निकालें (जहाँ पैसे भेजने हैं)
+    const adminWallet = new ethers.Wallet(process.env.ADMIN_PRIVATE_KEY);
+    
+    res.json({
+      success: true,
+      depositAddress: adminWallet.address,
+      amountUSD: uniqueAmount,
+      message: `कृपया बिल्कुल $${uniqueAmount.toFixed(2)} USDT (BEP-20) भेजें। 1 मिनट में आपका बैलेंस अपने आप जुड़ जाएगा।`
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 
