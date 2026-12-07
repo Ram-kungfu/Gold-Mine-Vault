@@ -16,13 +16,16 @@ const userSchema = new mongoose.Schema(
       minlength: 6
     },
     balanceUSD: {
-      referralCode: { type: String, unique: true, sparse: true },
-referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-referralEarnings: { type: Number, default: 0 },
       type: Number,
       default: 0,
       min: 0
     },
+    
+    // ✅ रेफरल फील्ड्स (यहाँ सही जगह पर हैं, balanceUSD के बाहर)
+    referralCode: { type: String, unique: true, sparse: true },
+    referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    referralEarnings: { type: Number, default: 0 },
+
     usdtAddress: {
       type: String,
       default: '',
@@ -52,7 +55,7 @@ referralEarnings: { type: Number, default: 0 },
       }
     ]
   },
-  { timestamps: true } // ✅ यह लाइन बहुत ज़रूरी है
+  { timestamps: true }
 );
 
 module.exports = mongoose.model('User', userSchema);
