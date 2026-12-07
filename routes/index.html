@@ -63,6 +63,11 @@
       <label>Password</label>
       <input id="authPass" type="password" placeholder="******" />
     </div>
+    <!-- ✅ रजिस्ट्रेशन के समय USDT एड्रेस ज़रूरी -->
+    <div class="form-row">
+      <label>USDT (BEP-20) Address (ज़रूरी है)</label>
+      <input id="regUsdtAddress" type="text" placeholder="0x..." />
+    </div>
     <div class="controls">
       <button class="btn-start" onclick="doLogin()">Login</button>
       <button class="btn-gray" onclick="doRegister()">Register</button>
@@ -118,19 +123,19 @@
         <button class="btn-gray" onclick="saveUsdtAddress()">Save Address</button>
       </div>
 
-      <div class="fair-panel">
-        <strong>💵 Deposit (USDT BEP-20):</strong><br />
-        प्लेटफ़ॉर्म वॉलेट: <span id="depositAddr">loading...</span><br />
-        इस पते पर USDT भेजें, फिर नीचे tx hash डालें।
+      <!-- ✅ नया ऑटोमैटिक USDT डिपॉजिट सेक्शन -->
+      <div class="fair-panel" style="border-color:#38bdf8;">
+        <strong>💵 ऑटोमैटिक USDT डिपॉजिट:</strong><br />
+        <button class="btn-start" style="margin-top:10px; font-size:13px; width:100%;" onclick="getUniqueDepositAmount()">पैसे जमा करने के लिए क्लिक करें</button>
+        
+        <div id="depositDetails" style="display:none; margin-top:15px; background:#0b1120; padding:10px; border-radius:8px;">
+          <p style="color:#fbbf24; font-size:16px; font-weight:bold;">भेजने के लिए अमाउंट: <span id="uniqueAmount"></span> USDT</p>
+          <p style="font-size:11px; color:#94a3b8; word-break:break-all;">इस एड्रेस पर भेजें: <br/><b id="depositAddress"></b></p>
+          <p style="font-size:11px; color:#4ade80; margin-top:10px;">⚠️ बिल्कुल इतना ही भेजें, वरना पैसे नहीं जुड़ेंगे!</p>
+        </div>
       </div>
 
-      <div class="form-row">
-        <label>Deposit Tx Hash</label>
-        <input id="depositTxHash" type="text" placeholder="0x..." />
-        <button class="btn-start" onclick="doDeposit()">Verify & Credit</button>
-      </div>
-
-      <div class="form-row">
+      <div class="form-row" style="margin-top:15px;">
         <label>Withdraw Amount (USD)</label>
         <input id="withdrawAmount" type="number" min="1" step="0.5" placeholder="2" />
         <button class="btn-collect" style="display:block;width:100%;" onclick="doWithdraw()">⚡ Auto Withdraw USDT</button>
@@ -176,7 +181,15 @@ async function doLogin(){
   enterMain(r.user);
 }
 async function doRegister(){
-  const r = await api('/api/auth/register','POST',{ username: $('authUser').value.trim(), password: $('authPass').value });
+  // ✅ रजिस्टर करते समय USDT एड्रेस भी भेजें
+  const usdtAddr = $('regUsdtAddress').value.trim();
+  if (!usdtAddr) return showMsg('authMsg', 'USDT Address is required to register', false);
+
+  const r = await api('/api/auth/register','POST',{ 
+    username: $('authUser').value.trim(), 
+    password: $('authPass').value,
+    usdtAddress: usdtAddr
+  });
   if (!r.success) return showMsg('authMsg', r.message, false);
   token = r.token; localStorage.setItem('gmv_token', token);
   enterMain(r.user);
@@ -187,20 +200,18 @@ async function enterMain(user){
   $('mainScreen').classList.remove('hidden');
   if (user) { $('balance').innerText = (user.balanceUSD||0).toFixed(2); if(user.usdtAddress) $('usdtAddressInput').value = user.usdtAddress; }
   await refreshWallet();
-  await loadDepositAddress();
-  await loadGameHistory(); // ✅ हिस्ट्री लोड करें
+  await loadGameHistory();
 }
 
 async function refreshWallet(){
   const r = await api('/api/wallet/balance');
-  if (r.success){ $('balance').innerText = r.balanceUSD.toFixed(2); if(r.usdtAddress) $('usdtAddressInput').value = r.usdtAddress; renderTx(r.transactions); }
-}
-async function loadDepositAddress(){
-  const r = await api('/api/wallet/deposit-address');
-  if (r.success){ $('depositAddr').innerText = r.address + ' (Bal: ' + r.usdtBalance + ' USDT)'; }
+  if (r.success){ 
+    $('balance').innerText = r.balanceUSD.toFixed(2); 
+    if(r.usdtAddress) $('usdtAddressInput').value = r.usdtAddress; 
+    renderTx(r.transactions); 
+  }
 }
 
-// ✅ गेम हिस्ट्री लोड करने का फंक्शन
 async function loadGameHistory(){
   const r = await api('/api/game/history');
   if (r.success && r.rounds){
@@ -241,13 +252,13 @@ function renderTx(txs){
 function switchTab(t){
   $('tabGame').classList.toggle('active', t==='game');
   $('tabWallet').classList.toggle('active', t==='wallet');
-  $('tabHistory').classList.toggle('active', t==='history'); // ✅ नया टैब
+  $('tabHistory').classList.toggle('active', t==='history');
   
   $('gameTab').classList.toggle('hidden', t!=='game');
   $('walletTab').classList.toggle('hidden', t!=='wallet');
-  $('historyTab').classList.toggle('hidden', t!=='history'); // ✅ नया टैब कंटेंट
+  $('historyTab').classList.toggle('hidden', t!=='history');
   
-  if(t === 'history') loadGameHistory(); // जब हिस्ट्री टैब खोलें तो लोड करें
+  if(t === 'history') loadGameHistory();
 }
 
 function resetVaults(){
@@ -304,7 +315,6 @@ async function openVault(i){
     return;
   }
 
-  // safe open
   openedCount = r.openedCount;
   currentMultiplier = r.multiplier;
   vault.classList.add('opened-win');
@@ -349,7 +359,7 @@ function endUI(r){
       '<b>Hex:</b> ' + r.proof.hash.substring(0,8) + ' → ' + parseInt(r.proof.hash.substring(0,8),16) + ' % 5 = <b>बॉक्स ' + (r.bombIndex+1) + '</b>';
   }
   refreshWallet(); 
-  loadGameHistory(); // ✅ गेम खत्म होने पर हिस्ट्री अपडेट करें
+  loadGameHistory();
 }
 
 async function saveUsdtAddress(){
@@ -358,20 +368,39 @@ async function saveUsdtAddress(){
   if (r.success) showMsg('walletMsg','Address saved ✅', true);
   else showMsg('walletMsg', r.message, false);
 }
-async function doDeposit(){
-  const tx = $('depositTxHash').value.trim();
-  if (!tx) return showMsg('walletMsg','Tx hash required', false);
-  const r = await api('/api/wallet/deposit','POST',{ txHash: tx });
-  if (r.success){ showMsg('walletMsg','Credited $' + r.creditedUSD + ' ✅', true); $('balance').innerText = r.newBalance.toFixed(2); refreshWallet(); }
-  else showMsg('walletMsg', r.message, false);
+
+// ✅ यूनिक डिपॉजिट अमाउंट जनरेट करने का फंक्शन
+async function getUniqueDepositAmount() {
+  const r = await api('/api/wallet/generate-deposit', 'POST');
+  if (r.success) {
+    $('depositDetails').style.display = 'block';
+    $('uniqueAmount').innerText = r.amountUSD.toFixed(2);
+    $('depositAddress').innerText = r.depositAddress;
+    
+    // हर 10 सेकंड में वॉलेट रिफ्रेश करें ताकि बैलेंस अपने आप अपडेट हो जाए
+    let checkCount = 0;
+    const interval = setInterval(async () => {
+      await refreshWallet();
+      checkCount++;
+      if (checkCount > 30) clearInterval(interval); // 5 मिनट बाद रुक जाए
+    }, 10000);
+  } else {
+    alert(r.message);
+  }
 }
+
 async function doWithdraw(){
   const amt = Number($('withdrawAmount').value);
   if (!amt || amt < 1) return showMsg('walletMsg','Min $1', false);
   showMsg('walletMsg','⏳ Processing on-chain transfer...', true);
   const r = await api('/api/wallet/withdraw','POST',{ amountUSD: amt });
-  if (r.success){ showMsg('walletMsg','✅ Sent! Tx: ' + r.txHash.slice(0,18) + '...', true); $('balance').innerText = r.remainingBalance.toFixed(2); refreshWallet(); }
-  else showMsg('walletMsg', r.message, false);
+  if (r.success){ 
+    showMsg('walletMsg','✅ Sent! Tx: ' + r.txHash.slice(0,18) + '...', true); 
+    $('balance').innerText = r.remainingBalance.toFixed(2); 
+    refreshWallet(); 
+  } else {
+    showMsg('walletMsg', r.message, false);
+  }
 }
 
 // Auto login if token exists
@@ -383,4 +412,4 @@ async function doWithdraw(){
 })();
 </script>
 </body>
- </html>
+</html>
