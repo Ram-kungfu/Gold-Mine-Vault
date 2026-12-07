@@ -41,7 +41,7 @@
   .history { font-size:11px; text-align:left; color:#94a3b8; max-height:150px; overflow-y:auto; }
   .hidden { display:none !important; }
 
-  /* ✅ नई हिस्ट्री के लिए स्टाइल */
+  /* ✅ हिस्ट्री के लिए स्टाइल */
   .game-history-list { text-align: left; font-size: 12px; max-height: 200px; overflow-y: auto; margin-top: 10px; }
   .game-history-list .item { padding: 8px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
   .game-history-list .item .win { color: #22c55e; font-weight: bold; }
@@ -70,7 +70,6 @@
       <label>Password</label>
       <input id="authPass" type="password" placeholder="******" />
     </div>
-    <!-- ✅ रजिस्ट्रेशन के समय USDT एड्रेस ज़रूरी -->
     <div class="form-row">
       <label>USDT (BEP-20) Address (ज़रूरी है)</label>
       <input id="regUsdtAddress" type="text" placeholder="0x..." />
@@ -85,7 +84,7 @@
   <!-- MAIN SCREEN -->
   <div id="mainScreen" class="hidden">
     
-    <!-- ✅ नया लाइव यूज़र्स बैज -->
+    <!-- ✅ लाइव यूज़र्स बैज -->
     <div style="margin-bottom: 15px; display: flex; justify-content: center;">
       <div style="background: rgba(34, 197, 94, 0.2); color: #4ade80; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 8px; border: 1px solid #22c55e;">
         <span style="width: 8px; height: 8px; background: #4ade80; border-radius: 50%; animation: pulse 1.5s infinite;"></span>
@@ -106,44 +105,54 @@
 
     <!-- GAME TAB -->
     <div id="gameTab">
+      
+      <!-- ✅ मोड चुनने का स्विच -->
+      <div style="display: flex; gap: 10px; justify-content: center; margin-bottom: 15px;">
+        <button id="modeNormal" onclick="setMode('normal')" style="background:#fbbf24; color:#0f172a; border:none; padding:8px 20px; border-radius:8px; font-weight:bold; cursor:pointer; flex:1;">Normal Mode</button>
+        <button id="modeVip" onclick="setMode('vip')" style="background:#334155; color:#fff; border:none; padding:8px 20px; border-radius:8px; font-weight:bold; cursor:pointer; flex:1;">💎 VIP Mode</button>
+      </div>
+
       <div class="status-box">
         <div id="statusText" style="font-size:14px;color:#cbd5e1;">राशि चुनें और 'खेल शुरू करें' दबाएं</div>
-       <!-- ✅ नई जानकारी वाली लाइन -->
-<div style="background: rgba(251, 191, 36, 0.1); border: 1px solid #fbbf24; color: #fde68a; padding: 10px; border-radius: 8px; font-size: 12px; margin-bottom: 15px; line-height: 1.4; text-align: center;">
-  <b>नियम:</b> 5 में से 4 बॉक्स में सोना है और 1 में लॉक। <br> बम आने पर भी आपका <b>50% पैसा</b> सुरक्षित वापस मिलेगा!
-</div>
+        <!-- ✅ नियम वाली लाइन -->
+        <div style="background: rgba(251, 191, 36, 0.1); border: 1px solid #fbbf24; color: #fde68a; padding: 10px; border-radius: 8px; font-size: 12px; margin-top: 10px; margin-bottom: 10px; line-height: 1.4; text-align: center;">
+          <b>नियम:</b> 10 में से 9 बॉक्स में सोना है और 1 में लॉक। <br> पहले 2 स्टेप में 50% रिफंड, और आगे 30% रिफंड मिलेगा!
+        </div>
         <div id="winDisplay" class="current-win" style="display:none;">$0.00 (1.00x)</div>
       </div>
 
+      <!-- ✅ 10 बॉक्स का ग्रिड -->
       <div class="vaults-grid" id="vaultsGrid">
         <div class="vault" onclick="openVault(0)">🔒<span class="vault-label">बॉक्स 1</span></div>
         <div class="vault" onclick="openVault(1)">🔒<span class="vault-label">बॉक्स 2</span></div>
         <div class="vault" onclick="openVault(2)">🔒<span class="vault-label">बॉक्स 3</span></div>
         <div class="vault" onclick="openVault(3)">🔒<span class="vault-label">बॉक्स 4</span></div>
         <div class="vault" onclick="openVault(4)">🔒<span class="vault-label">बॉक्स 5</span></div>
+        <div class="vault" onclick="openVault(5)">🔒<span class="vault-label">बॉक्स 6</span></div>
+        <div class="vault" onclick="openVault(6)">🔒<span class="vault-label">बॉक्स 7</span></div>
+        <div class="vault" onclick="openVault(7)">🔒<span class="vault-label">बॉक्स 8</span></div>
+        <div class="vault" onclick="openVault(8)">🔒<span class="vault-label">बॉक्स 9</span></div>
+        <div class="vault" onclick="openVault(9)">🔒<span class="vault-label">बॉक्स 10</span></div>
       </div>
 
       <div class="controls" id="gameControls" style="flex-direction: column; gap: 10px;">
-  <!-- + और - वाले बटन -->
-  <div style="display: flex; gap: 5px; justify-content: center; align-items: center;">
-    <button onclick="changeBet(-0.10)" style="background:#334155; color:white; width:45px; height:45px; font-size:22px; border-radius:8px; border:1px solid #475569; cursor:pointer;">−</button>
-    
-    <input type="number" id="betInput" value="1" min="0.10" step="0.10" style="width:110px; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold;" />
-    
-    <button onclick="changeBet(0.10)" style="background:#334155; color:white; width:45px; height:45px; font-size:22px; border-radius:8px; border:1px solid #475569; cursor:pointer;">+</button>
-  </div>
+        <!-- + और - वाले बटन -->
+        <div style="display: flex; gap: 5px; justify-content: center; align-items: center;">
+          <button onclick="changeBet(-0.10)" style="background:#334155; color:white; width:45px; height:45px; font-size:22px; border-radius:8px; border:1px solid #475569; cursor:pointer;">−</button>
+          <input type="number" id="betInput" value="1" min="0.10" step="0.10" style="width:110px; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold;" />
+          <button onclick="changeBet(0.10)" style="background:#334155; color:white; width:45px; height:45px; font-size:22px; border-radius:8px; border:1px solid #475569; cursor:pointer;">+</button>
+        </div>
 
-  <!-- जल्दी चुनने वाले बटन (Quick Select) -->
-  <div style="display: flex; gap: 5px; width: 100%;">
-    <button onclick="setBet(0.10)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$0.10</button>
-    <button onclick="setBet(0.50)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$0.50</button>
-    <button onclick="setBet(1)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$1</button>
-    <button onclick="setBet(5)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$5</button>
-  </div>
+        <!-- जल्दी चुनने वाले बटन (Quick Select) -->
+        <div style="display: flex; gap: 5px; width: 100%;">
+          <button onclick="setBet(0.10)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$0.10</button>
+          <button onclick="setBet(0.50)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$0.50</button>
+          <button onclick="setBet(1)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$1</button>
+          <button onclick="setBet(5)" style="background:#475569; color:white; font-size:12px; padding:8px; flex:1; border:none; border-radius:6px; cursor:pointer;">$5</button>
+        </div>
 
-  <!-- खेल शुरू करें और पैसे निकालें बटन -->
-  <button id="startBtn" class="btn-start" style="width:100%;" onclick="startGame()">खेल शुरू करें</button>
-  <button id="collectBtn" class="btn-collect" style="width:100%;" onclick="collectMoney()">पैसे निकालें</button>
+        <button id="startBtn" class="btn-start" style="width:100%;" onclick="startGame()">खेल शुरू करें</button>
+        <button id="collectBtn" class="btn-collect" style="width:100%;" onclick="collectMoney()">पैसे निकालें</button>
       </div>
 
       <div class="fair-panel" id="fairBox">
@@ -160,32 +169,32 @@
         <button class="btn-gray" onclick="saveUsdtAddress()">Save Address</button>
       </div>
 
-      <!-- ✅ नया ऑटोमैटिक USDT डिपॉजिट सेक्शन -->
+      <!-- ✅ ऑटोमैटिक USDT डिपॉजिट -->
       <div class="fair-panel" style="border-color:#38bdf8;">
         <strong>💵 ऑटोमैटिक USDT डिपॉजिट:</strong><br />
         <button class="btn-start" style="margin-top:10px; font-size:13px; width:100%;" onclick="getUniqueDepositAmount()">पैसे जमा करने के लिए क्लिक करें</button>
         
         <div id="depositDetails" style="display:none; margin-top:15px; background:#0b1120; padding:10px; border-radius:8px;">
-  <p style="color:#fbbf24; font-size:16px; font-weight:bold;">भेजने के लिए अमाउंट: <span id="uniqueAmount"></span> USDT</p>
-  
-  <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:8px; border-radius:6px; margin-bottom:10px;">
-    <b id="depositAddress" style="font-size:12px; word-break:break-all; margin-right:10px;"></b>
-    <button onclick="copyDepositAddress()" style="background:#38bdf8; color:#0f172a; border:none; padding:6px 10px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap;">📋 कॉपी</button>
-  </div>
-
-  <p style="font-size:11px; color:#4ade80; margin-top:10px;">⚠️ बिल्कुल इतना ही भेजें, वरना पैसे नहीं जुड़ेंगे!</p>
+          <p style="color:#fbbf24; font-size:16px; font-weight:bold;">भेजने के लिए अमाउंट: <span id="uniqueAmount"></span> USDT</p>
+          <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:8px; border-radius:6px; margin-bottom:10px;">
+            <b id="depositAddress" style="font-size:12px; word-break:break-all; margin-right:10px;"></b>
+            <button onclick="copyDepositAddress()" style="background:#38bdf8; color:#0f172a; border:none; padding:6px 10px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap;">📋 कॉपी</button>
+          </div>
+          <p style="font-size:11px; color:#4ade80; margin-top:10px;">⚠️ बिल्कुल इतना ही भेजें, वरना पैसे नहीं जुड़ेंगे!</p>
         </div>
-       <!-- ✅ Withdraw (पैसे निकालने) वाला सेक्शन (वापस जोड़ा गया) -->
-<div class="form-row" style="margin-top:15px; border-top: 1px solid #334155; padding-top: 15px;">
-  <label>Withdraw Amount (USD)</label>
-  <input id="withdrawAmount" type="number" min="1" step="0.5" placeholder="2" style="width:100%; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold; margin-bottom:10px;" />
-  
-    <button class="btn-collect" style="display:block; width:100%; padding:12px; border:none; border-radius:8px; background:#22c55e; color:#0f172a; font-size:15px; font-weight:bold; cursor:pointer;" onclick="doWithdraw()">⚡ Auto Withdraw USDT</button>
-</div>
-
-<div id="walletMsg" class="msg"></div>
-<div class="history" id="txHistory"></div>
       </div>
+
+      <!-- ✅ Withdraw Section -->
+      <div class="form-row" style="margin-top:15px; border-top: 1px solid #334155; padding-top: 15px;">
+        <label>Withdraw Amount (USD)</label>
+        <input id="withdrawAmount" type="number" min="1" step="0.5" placeholder="2" style="width:100%; padding:12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:16px; text-align:center; font-weight:bold; margin-bottom:10px;" />
+        <button class="btn-collect" style="display:block; width:100%; padding:12px; border:none; border-radius:8px; background:#22c55e; color:#0f172a; font-size:15px; font-weight:bold; cursor:pointer;" onclick="doWithdraw()">⚡ Auto Withdraw USDT</button>
+      </div>
+
+      <div id="walletMsg" class="msg"></div>
+      <div class="history" id="txHistory"></div>
+    </div>
+
     <!-- ✅ HISTORY TAB -->
     <div id="historyTab" class="hidden">
       <h3 style="color:#fbbf24; text-align:left; margin-bottom:10px;">📜 आपकी पिछली 30 बेट्स (24 घंटे तक)</h3>
@@ -201,6 +210,7 @@ let currentRoundId = null;
 let gameActive = false;
 let openedCount = 0;
 let currentMultiplier = 1.0;
+let gameMode = 'normal'; // ✅ मोड वेरिएबल
 
 function $(id){ return document.getElementById(id); }
 function showMsg(id, text, ok){
@@ -215,12 +225,44 @@ async function api(path, method='GET', body){
   return res.json();
 }
 
+// ✅ मोड सेट करने का फंक्शन
+function setMode(mode) {
+  gameMode = mode;
+  const btnNormal = document.getElementById('modeNormal');
+  const btnVip = document.getElementById('modeVip');
+  
+  if (mode === 'normal') {
+    btnNormal.style.background = '#fbbf24'; btnNormal.style.color = '#0f172a';
+    btnVip.style.background = '#334155'; btnVip.style.color = '#fff';
+    document.getElementById('betInput').min = "0.10";
+  } else {
+    btnNormal.style.background = '#334155'; btnNormal.style.color = '#fff';
+    btnVip.style.background = '#fbbf24'; btnVip.style.color = '#0f172a';
+    document.getElementById('betInput').value = "1";
+    document.getElementById('betInput').min = "1";
+  }
+}
+
+// ✅ + और - बटन के लिए फंक्शन
+function changeBet(amount) {
+  let current = parseFloat($('betInput').value) || 0;
+  let newVal = current + amount;
+  if (newVal < 0.10) newVal = 0.10;
+  $('betInput').value = newVal.toFixed(2);
+}
+
+// ✅ जल्दी चुनने वाले बटन के लिए फंक्शन
+function setBet(amount) {
+  $('betInput').value = amount.toFixed(2);
+}
+
 async function doLogin(){
   const r = await api('/api/auth/login','POST',{ username: $('authUser').value.trim(), password: $('authPass').value });
   if (!r.success) return showMsg('authMsg', r.message, false);
   token = r.token; localStorage.setItem('gmv_token', token);
   enterMain(r.user);
 }
+
 async function doRegister(){
   const usdtAddr = $('regUsdtAddress').value.trim();
   if (!usdtAddr) return showMsg('authMsg', 'USDT Address is required to register', false);
@@ -263,7 +305,6 @@ async function updateOnlineCount() {
     console.log("Online count error");
   }
 }
-
 setInterval(updateOnlineCount, 30000);
 
 async function loadGameHistory(){
@@ -322,23 +363,15 @@ function resetVaults(){
   });
 }
 
- // ✅ + और - बटन के लिए फंक्शन
-function changeBet(amount) {
-  let current = parseFloat(document.getElementById('betInput').value) || 0;
-  let newVal = current + amount;
-  if (newVal < 0.10) newVal = 0.10; // कम से कम $0.10
-  document.getElementById('betInput').value = newVal.toFixed(2);
-}
-
-// ✅ जल्दी चुनने वाले बटन के लिए फंक्शन
-function setBet(amount) {
-  document.getElementById('betInput').value = amount.toFixed(2);
- }
 async function startGame(){
   const bet = Number($('betInput').value);
   if (!bet || bet < 0.10) return alert('कृपया $0.10 या अधिक सही राशि डालें!');
-  const r = await api('/api/game/start','POST',{ betAmount: bet });
+  if (gameMode === 'vip' && bet < 1) return alert('VIP मोड के लिए कम से कम $1 का बेट डालें!');
+
+  // ✅ सर्वर को mode भेजें
+  const r = await api('/api/game/start','POST',{ betAmount: bet, mode: gameMode });
   if (!r.success){ alert(r.message); return; }
+  
   currentRoundId = r.round.roundId;
   gameActive = true; openedCount = 0; currentMultiplier = 1.0;
   resetVaults();
@@ -349,7 +382,7 @@ async function startGame(){
   $('collectBtn').style.display = 'none';
   $('winDisplay').style.display = 'none';
   
-  $('statusText').innerText = '5 में से कोई 1 तिजोरी खोलें (4 में सोना है!)';
+  $('statusText').innerText = '10 में से कोई 1 तिजोरी खोलें (9 में सोना है!)';
   $('fairBox').innerHTML = '<strong>🔒 राउंड चालू है...</strong><br>SHA-512 Hash: ' + r.round.hash.substring(0,32) + '...';
   $('balance').innerText = r.balance.toFixed(2);
 }
@@ -433,7 +466,7 @@ function endUI(r){
       '<b>Server Seed:</b> ' + r.proof.serverSeed + '<br>' +
       '<b>Client Seeds:</b> ' + r.proof.clientSeeds.map(s=>s.slice(0,8)+'...').join(', ') + '<br>' +
       '<b>SHA-512:</b> ' + r.proof.hash.substring(0,32) + '...<br>' +
-      '<b>Hex:</b> ' + r.proof.hash.substring(0,8) + ' → ' + parseInt(r.proof.hash.substring(0,8),16) + ' % 5 = <b>बॉक्स ' + (r.bombIndex+1) + '</b>';
+      '<b>Hex:</b> ' + r.proof.hash.substring(0,8) + ' → ' + parseInt(r.proof.hash.substring(0,8),16) + ' % 10 = <b>बॉक्स ' + (r.bombIndex+1) + '</b>';
   }
   refreshWallet(); 
   loadGameHistory();
@@ -467,12 +500,10 @@ async function getUniqueDepositAmount() {
 async function doWithdraw(){
   const amt = Number($('withdrawAmount').value);
   
-  // चेक करें कि अमाउंट सही है या नहीं (कम से कम $1)
   if (!amt || amt < 1) {
     return showMsg('walletMsg','कृपया कम से कम $1 का अमाउंट डालें!', false);
   }
 
-  // यूज़र का पता लगाएं
   const userAddress = $('usdtAddressInput').value.trim();
   if (!userAddress) {
     return showMsg('walletMsg','पहले अपना USDT एड्रेस सेव करें!', false);
@@ -480,7 +511,6 @@ async function doWithdraw(){
 
   showMsg('walletMsg','⏳ Processing on-chain transfer...', true);
   
-  // सर्वर को रिक्वेस्ट भेजें
   const r = await api('/api/wallet/withdraw','POST',{ amountUSD: amt });
   
   if (r.success){ 
@@ -490,7 +520,16 @@ async function doWithdraw(){
   } else {
     showMsg('walletMsg', r.message, false);
   }
- }
+}
+
+function copyDepositAddress() {
+  const address = document.getElementById('depositAddress').innerText;
+  navigator.clipboard.writeText(address).then(() => {
+    alert('✅ एड्रेस कॉपी हो गया है!');
+  }).catch(err => {
+    alert('❌ कॉपी नहीं हो पाया, कृपया मैन्युअली सेलेक्ट करके कॉपी करें।');
+  });
+}
 
 // Auto login if token exists
 (async function init(){
@@ -499,15 +538,6 @@ async function doWithdraw(){
   if (r.success) enterMain(r.user);
   else { localStorage.removeItem('gmv_token'); token=''; }
 })();
-
- function copyDepositAddress() {
-  const address = document.getElementById('depositAddress').innerText;
-  navigator.clipboard.writeText(address).then(() => {
-    alert('✅ एड्रेस कॉपी हो गया है!');
-  }).catch(err => {
-    alert('❌ कॉपी नहीं हो पाया, कृपया मैन्युअली सेलेक्ट करके कॉपी करें।');
-  });
- }
 </script>
 </body>
 </html>
