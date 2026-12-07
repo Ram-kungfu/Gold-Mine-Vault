@@ -86,7 +86,7 @@ router.post('/generate-deposit', auth, async (req, res) => {
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
     // यूनिक अमाउंट बनाएं (जैसे $10.00 से $15.99 के बीच)
-    const baseAmount = 10; 
+    const baseAmount = 1; 
     const uniqueCents = Math.floor(Math.random() * 99) + 1; 
     const uniqueAmount = baseAmount + (uniqueCents / 100);
 
