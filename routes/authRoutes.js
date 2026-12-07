@@ -129,8 +129,16 @@ router.post('/login', async (req, res) => {
 // ==========================================
 router.get('/me', auth, async (req, res) => {
   try {
-    const user = await User.findById(req.userId).select('-password');
+    let user = await User.findById(req.userId).select('-password');
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    // ✅ अगर पुराने यूज़र के पास रेफरल कोड नहीं है, तो अपने आप बना दें
+    if (!user.referralCode) {
+      const newCode = user.username.toUpperCase().slice(0, 6) + Math.floor(1000 + Math.random() * 9000);
+      user.referralCode = newCode;
+      await user.save();
+    }
+
     res.json({ success: true, user });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
