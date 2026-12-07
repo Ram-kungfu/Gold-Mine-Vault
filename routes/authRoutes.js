@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Transaction = require('../models/Transaction'); // ✅ रेफरल बोनस के लिए ज़रूरी
 const auth = require('../middleware/auth');
 
 const router = express.Router();
@@ -12,11 +13,15 @@ function signToken(id) {
   });
 }
 
+// ==========================================
+// 1. Register (नया यूज़र और रेफरल बोनस)
+// ==========================================
 router.post('/register', async (req, res) => {
   try {
-    const { username, password, usdtAddress } = req.body;
-    if (!username || !password) {
-      return res.status(400).json({ success: false, message: 'Username and password required' });
+    const { username, password, usdtAddress, referralCode } = req.body;
+
+    if (!username || !password || !usdtAddress) {
+      return res.status(400).json({ success: false, message: 'Username, password, and USDT address required' });
     }
     if (username.length < 3 || password.length < 6) {
       return res.status(400).json({ success: false, message: 'Username min 3 chars, password min 6 chars' });
@@ -25,22 +30,64 @@ router.post('/register', async (req, res) => {
     const exists = await User.findOne({ username });
     if (exists) return res.status(400).json({ success: false, message: 'Username already taken' });
 
+    // यूनिक रेफरल कोड बनाएं (जैसे: RAMBHAI1234)
+    const myReferralCode = username.toUpperCase().slice(0, 6) + Math.floor(1000 + Math.random() * 9000);
+
+    let referrerId = null;
+    let bonusForNewUser = 0;
+
+    // अगर किसी ने रेफरल कोड डाला है
+    if (referralCode) {
+      const referrer = await User.findOne({ referralCode: referralCode.toUpperCase() });
+      if (referrer) {
+        referrerId = referrer._id;
+        bonusForNewUser = 0.20; // नए यूज़र को $0.20 बोनस
+        
+        // रेफर करने वाले को तुरंत $0.30 बोनस दें
+        referrer.balanceUSD = +(referrer.balanceUSD + 0.30).toFixed(2);
+        referrer.referralEarnings = +(referrer.referralEarnings + 0.30).toFixed(2);
+        await referrer.save();
+
+        await Transaction.create({
+          userId: referrer._id,
+          type: 'deposit',
+          amountUSD: 0.30,
+          status: 'success',
+          note: `रेफरल बोनस (${username} जॉइन हुआ)`
+        });
+      }
+    }
+
     const hashed = await bcrypt.hash(password, 10);
     const user = await User.create({
       username,
       password: hashed,
-      usdtAddress: usdtAddress || ''
+      usdtAddress,
+      referralCode: myReferralCode,
+      referredBy: referrerId,
+      balanceUSD: bonusForNewUser // नए यूज़र को बोनस
     });
+
+    if (bonusForNewUser > 0) {
+      await Transaction.create({
+        userId: user._id,
+        type: 'deposit',
+        amountUSD: bonusForNewUser,
+        status: 'success',
+        note: `जॉइनिंग बोनस`
+      });
+    }
 
     const token = signToken(user._id.toString());
     res.json({
       success: true,
       token,
-      user: {
-        id: user._id,
-        username: user.username,
-        balanceUSD: user.balanceUSD,
-        usdtAddress: user.usdtAddress
+      user: { 
+        id: user._id, 
+        username: user.username, 
+        balanceUSD: user.balanceUSD, 
+        usdtAddress: user.usdtAddress, 
+        referralCode: user.referralCode 
       }
     });
   } catch (err) {
@@ -48,6 +95,9 @@ router.post('/register', async (req, res) => {
   }
 });
 
+// ==========================================
+// 2. Login (लॉगिन)
+// ==========================================
 router.post('/login', async (req, res) => {
   try {
     const { username, password } = req.body;
@@ -65,7 +115,8 @@ router.post('/login', async (req, res) => {
         id: user._id,
         username: user.username,
         balanceUSD: user.balanceUSD,
-        usdtAddress: user.usdtAddress
+        usdtAddress: user.usdtAddress,
+        referralCode: user.referralCode // ✅ रेफरल कोड भी भेजें
       }
     });
   } catch (err) {
@@ -73,6 +124,9 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// ==========================================
+// 3. Get Current User (मेरा प्रोफाइल)
+// ==========================================
 router.get('/me', auth, async (req, res) => {
   try {
     const user = await User.findById(req.userId).select('-password');
@@ -83,6 +137,9 @@ router.get('/me', auth, async (req, res) => {
   }
 });
 
+// ==========================================
+// 4. Update Wallet Address (USDT एड्रेस अपडेट)
+// ==========================================
 router.put('/wallet-address', auth, async (req, res) => {
   try {
     const { usdtAddress } = req.body;
