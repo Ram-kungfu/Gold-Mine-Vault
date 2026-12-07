@@ -558,11 +558,25 @@ function copyDepositAddress() {
 // ✅ रेफरल कोड कॉपी करने का फंक्शन
 function copyReferralCode() {
   const code = document.getElementById('myReferralCode').innerText;
-  navigator.clipboard.writeText(code).then(() => {
-    alert('✅ रेफरल कोड कॉपी हो गया!');
+  // ✅ पूरी लिंक बनाएं (जिसमें कोड भी हो)
+  const fullLink = window.location.origin + window.location.pathname + "?ref=" + code;
+  
+  navigator.clipboard.writeText(fullLink).then(() => {
+    alert('✅ रेफरल लिंक कॉपी हो गया!\n\n' + fullLink + '\n\nइसे अपने दोस्तों को भेजें।');
+  }).catch(err => {
+    alert('❌ कॉपी नहीं हो पाया, कृपया मैन्युअली कॉपी करें: ' + fullLink);
   });
 }
 
+ // ✅ लिंक से रेफरल कोड निकालें और बॉक्स में भरें
+(function autoFillReferral() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const refCode = urlParams.get('ref');
+  if (refCode) {
+    const refInput = document.getElementById('regReferralCode');
+    if (refInput) refInput.value = refCode;
+  }
+})();
 // Auto login if token exists
 (async function init(){
   if (!token) return;
