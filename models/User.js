@@ -36,20 +36,17 @@ const userSchema = new mongoose.Schema(
     totalBets: { type: Number, default: 0 },
     totalWins: { type: Number, default: 0 },
     pendingDeposits: [
-      {
-        txHash: { type: String, required: true },
-        amountUSD: { type: Number, required: true },
-        fromAddress: { type: String, required: true },
-        status: {
-          type: String,
-          enum: ['pending', 'confirmed', 'failed'],
-          default: 'pending'
-        },
-        createdAt: { type: Date, default: Date.now }
-      }
-    ]
-  },
-  { timestamps: true }
-);
+  {
+    amountUSD: { type: Number, required: true },
+    status: {
+      type: String,
+      enum: ['pending', 'confirmed', 'failed'],
+      default: 'pending'
+    },
+    txHash: { type: String, default: '' }, // required: true हटा दें
+    fromAddress: { type: String, default: '' }, // required: true हटा दें
+    createdAt: { type: Date, default: Date.now }
+  }
+]
 
 module.exports = mongoose.model('User', userSchema);
