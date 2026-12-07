@@ -57,4 +57,22 @@ async function start() {
   }
 }
 
+// ... (पुराना कोड)
+
+const { startDepositListener } = require('./services/cryptoListener');
+
+async function start() {
+  await connectDB();
+
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, () => {
+    console.log(`🚀 Gold Mine Vault running on http://localhost:${PORT}`);
+  });
+
+  // ✅ बैकग्राउंड जॉब शुरू करें
+  startDepositListener();
+}
+
 start();
+
+
